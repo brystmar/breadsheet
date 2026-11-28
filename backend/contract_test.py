@@ -51,9 +51,9 @@ class TestErrorCodes:
             if source.name.endswith("_test.py"):
                 continue
             text = source.read_text()
-            raised.update(re.findall(r"ApiError\(\d+, '([a-z_]+)'", text))
-            raised.update(re.findall(r"error_response\(\d+, '([a-z_]+)'", text))
-            raised.update(re.findall(r"code, message = '([a-z_]+)'", text))
+            raised.update(re.findall(r"ApiError\(\s*\d+,\s*['\"]([a-z_]+)['\"]", text))
+            raised.update(re.findall(r"error_response\(\s*\d+,\s*['\"]([a-z_]+)['\"]", text))
+            raised.update(re.findall(r"code, message = \(?\s*['\"]([a-z_]+)['\"]", text))
         # checked_moment builds `<field>_invalid` for the two client-supplied times
         raised |= {"completed_at_invalid", "skipped_at_invalid"}
         assert raised - documented == set(), "Error codes missing from docs/api-v2.md"
