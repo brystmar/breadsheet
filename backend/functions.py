@@ -1,4 +1,5 @@
 """Common functions used across the breadsheet project."""
+
 import logging
 
 logger = logging.getLogger(__name__)

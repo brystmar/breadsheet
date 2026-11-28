@@ -15,20 +15,20 @@ class ReadmeApi(Resource):
 
         try:
             # Open the README file
-            with open(path.curdir + '/README.md', 'r') as markdown_readme:
+            with open(path.curdir + "/README.md", "r") as markdown_readme:
                 # Read the file
                 content = markdown_readme.read()
 
                 # Convert to HTML
                 output = markdown(content)
-                return {'message': 'Success', 'data': output}, 200
+                return {"message": "Success", "data": output}, 200
 
         except FileNotFoundError:
             error_msg = "File not found."
             logger.exception(error_msg)
-            return {'message': 'Error', 'data': error_msg}, 404
+            return {"message": "Error", "data": error_msg}, 404
 
         except ValueError:
             error_msg = "Error attempting to compile the README file.)"
             logger.exception(error_msg)
-            return {'message': 'Error', 'data': error_msg}, 500
+            return {"message": "Error", "data": error_msg}, 500

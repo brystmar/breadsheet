@@ -1,4 +1,5 @@
 """Initialization file that creates the app and applies our config object."""
+
 import logging
 from os import path
 
@@ -22,30 +23,33 @@ def create_app(config_class=Config):
     #   merge-slashes redirect crashed Flask-RESTful's error router into a 500, and silently redirecting a
     #   POST to a different endpoint is never what an API client meant anyway.
     breadapp.url_map.merge_slashes = False
-    if not breadapp.config.get('SECRET_KEY'):
+    if not breadapp.config.get("SECRET_KEY"):
         raise RuntimeError("SECRET_KEY isn't set; it signs session cookies, so the app won't start without it.")
 
     # Attach the database and Alembic migrations (via Flask-Migrate) to the app
     db.init_app(breadapp)
-    migrate.init_app(breadapp, db, directory=path.join(path.dirname(path.dirname(__file__)), 'migrations'))
+    migrate.init_app(breadapp, db, directory=path.join(path.dirname(path.dirname(__file__)), "migrations"))
 
     # Credentialed CORS for breadsheet-ui's origins only, so browsers can send cookies (M2's session)
     #   https://flask-cors.readthedocs.io/en/latest/
-    CORS(breadapp, resources={r'/api/*': {'origins': breadapp.config['CORS_ORIGINS']}}, supports_credentials=True)
+    CORS(breadapp, resources={r"/api/*": {"origins": breadapp.config["CORS_ORIGINS"]}}, supports_credentials=True)
 
     register_endpoints(Api(breadapp))
     register_v2(breadapp)
 
     # `flask --app main metrics` prints the usage metrics (breadsheet#34)
     from backend.metrics import metrics_command
+
     breadapp.cli.add_command(metrics_command)
 
     # `flask --app main test-users` creates, lists and deletes test users
     from backend.smoke_users import users_command
+
     breadapp.cli.add_command(users_command)
 
     # `flask --app main admins` grants and revokes admin, and creates users signup refuses (breadsheet#86)
     from backend.admin_users import admins_command
+
     breadapp.cli.add_command(admins_command)
     logger.debug("App created")
 
@@ -58,13 +62,13 @@ def register_endpoints(api: Api):
     from backend.recipe_routes import RecipeApi, RecipeCollectionApi
     from backend.replacement_routes import ReplacementCollectionApi
 
-    api.add_resource(RecipeCollectionApi, '/api/v1/recipes')
-    api.add_resource(RecipeApi, '/api/v1/recipe/<recipe_id>')
-    api.add_resource(ReplacementCollectionApi,
-                     '/api/v1/replacements/<scope>',
-                     '/api/v1/replacements/<scope>/<old_value>')
+    api.add_resource(RecipeCollectionApi, "/api/v1/recipes")
+    api.add_resource(RecipeApi, "/api/v1/recipe/<recipe_id>")
+    api.add_resource(
+        ReplacementCollectionApi, "/api/v1/replacements/<scope>", "/api/v1/replacements/<scope>/<old_value>"
+    )
 
-    api.add_resource(ReadmeApi, '/api/v1/readme')
+    api.add_resource(ReadmeApi, "/api/v1/readme")
     logger.debug("API v1 endpoints registered")
 
 

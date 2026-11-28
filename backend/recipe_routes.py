@@ -4,6 +4,7 @@ v1 recipe endpoints: read-only, default recipes only.
 v1 writes were turned off in breadsheet#28; POST, PUT and DELETE return 405. Default recipes are
 managed with the admin key (backend/admin_routes.py).
 """
+
 import logging
 from uuid import UUID
 
@@ -38,18 +39,20 @@ class RecipeCollectionApi(Resource):
         try:
             # Grab all recipes from the db, sorted by date_added (the homepage order)
             # Default recipes only: personal recipes never appear in v1, and archived ones are hidden
-            recipes = db.session.scalars(select(Recipe)
-                                         .where(Recipe.owner_id.is_(None), Recipe.archived_at.is_(None))
-                                         .order_by(Recipe.date_added, Recipe.id)).all()
+            recipes = db.session.scalars(
+                select(Recipe)
+                .where(Recipe.owner_id.is_(None), Recipe.archived_at.is_(None))
+                .order_by(Recipe.date_added, Recipe.id)
+            ).all()
 
             # Convert each to a dictionary, compile into a list
             output = [recipe.to_dict(dates_as_epoch=True) for recipe in recipes]
 
-            return {'message': 'Success', 'data': output}, 200
+            return {"message": "Success", "data": output}, 200
         except SQLAlchemyError:
             error_msg = "Error attempting to retrieve or compile recipe list."
             logger.exception(error_msg)
-            return {'message': 'Error', 'data': error_msg}, 500
+            return {"message": "Error", "data": error_msg}, 500
 
 
 class RecipeApi(Resource):
@@ -63,10 +66,10 @@ class RecipeApi(Resource):
             recipe = get_recipe(recipe_id)
             if recipe is None:
                 logger.debug("Recipe %s not found", recipe_id)
-                return {'message': 'Not Found', 'data': f'Recipe {recipe_id} not found.'}, 404
+                return {"message": "Not Found", "data": f"Recipe {recipe_id} not found."}, 404
 
-            return {'message': 'Success', 'data': recipe.to_dict(dates_as_epoch=True)}, 200
+            return {"message": "Success", "data": recipe.to_dict(dates_as_epoch=True)}, 200
         except SQLAlchemyError:
             error_msg = f"Error attempting to retrieve recipe {recipe_id}."
             logger.exception(error_msg)
-            return {'message': 'Error', 'data': error_msg}, 500
+            return {"message": "Error", "data": error_msg}, 500

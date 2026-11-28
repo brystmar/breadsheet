@@ -6,6 +6,7 @@ the website. Run it like a migration: point DATABASE_URL at the database for tha
 `create` makes a user directly (reserved names allowed, no signup event or rate limit) and writes the key to a
 new file only you can read, never the terminal.
 """
+
 from pathlib import Path
 from re import fullmatch
 
@@ -38,13 +39,13 @@ def set_admin(usernames, value: bool) -> list[User]:
     return users
 
 
-@click.group('admins')
+@click.group("admins")
 def admins_command():
     """Grant, revoke, and list admins; create users signup refuses."""
 
 
-@admins_command.command('grant')
-@click.argument('usernames', nargs=-1, required=True)
+@admins_command.command("grant")
+@click.argument("usernames", nargs=-1, required=True)
 @with_appcontext
 def grant_command(usernames):
     """Make these users admins."""
@@ -52,8 +53,8 @@ def grant_command(usernames):
         click.echo(f"{user.username} is an admin")
 
 
-@admins_command.command('revoke')
-@click.argument('usernames', nargs=-1, required=True)
+@admins_command.command("revoke")
+@click.argument("usernames", nargs=-1, required=True)
 @with_appcontext
 def revoke_command(usernames):
     """Stop these users being admins."""
@@ -61,7 +62,7 @@ def revoke_command(usernames):
         click.echo(f"{user.username} is no longer an admin")
 
 
-@admins_command.command('list')
+@admins_command.command("list")
 @with_appcontext
 def list_command():
     """Every admin."""
@@ -69,19 +70,24 @@ def list_command():
     click.echo("\n".join(user.username for user in admins) if admins else "No admins.")
 
 
-@admins_command.command('create')
-@click.argument('username')
-@click.option('--keys-file', type=click.Path(dir_okay=False, writable=True, path_type=Path), required=True,
-              help="A new file for the key (never overwritten). Keep it out of the repo.")
-@click.option('--admin', 'make_admin', is_flag=True, help="Also make the new user an admin.")
+@admins_command.command("create")
+@click.argument("username")
+@click.option(
+    "--keys-file",
+    type=click.Path(dir_okay=False, writable=True, path_type=Path),
+    required=True,
+    help="A new file for the key (never overwritten). Keep it out of the repo.",
+)
+@click.option("--admin", "make_admin", is_flag=True, help="Also make the new user an admin.")
 @with_appcontext
 def create_command(username, keys_file, make_admin):
     """Create a user directly, even with a reserved name; the key goes to --keys-file, never the terminal."""
     if keys_file.exists():
-        raise click.BadParameter(f"{keys_file} already exists", param_hint='--keys-file')
+        raise click.BadParameter(f"{keys_file} already exists", param_hint="--keys-file")
     if not fullmatch(USERNAME_PATTERN, username):
-        raise click.BadParameter("3 to 30 letters, numbers, underscores, and hyphens, starting with a letter",
-                                 param_hint='USERNAME')
+        raise click.BadParameter(
+            "3 to 30 letters, numbers, underscores, and hyphens, starting with a letter", param_hint="USERNAME"
+        )
     if username_taken(username):
         raise click.ClickException(f"{username} is taken (ignoring case, `-` and `_`).")
 
@@ -90,5 +96,7 @@ def create_command(username, keys_file, make_admin):
     db.session.add(user)
     db.session.commit()
     write_keys(keys_file, [(user, key)])
-    click.echo(f"Created {username}{' (admin)' if make_admin else ''}. The key is in {keys_file}: move it to "
-               f"the password manager, then delete the file.")
+    click.echo(
+        f"Created {username}{' (admin)' if make_admin else ''}. The key is in {keys_file}: move it to "
+        f"the password manager, then delete the file."
+    )

@@ -8,6 +8,7 @@ records no events. The usage metrics leave test users out (backend/metrics.py).
 Keys are shown once: `create` writes them to a new file (readable only by you) instead of printing them.
 Move them into the password manager and delete the file. Never put them in `.env`, docs, or fixtures.
 """
+
 from os import O_CREAT, O_EXCL, O_WRONLY, fdopen
 from os import open as os_open
 from pathlib import Path
@@ -21,7 +22,7 @@ from backend.database import db
 from backend.identity import TEST_USERNAME_PREFIX, generate_key, hash_key
 from backend.models import Bake, Event, Recipe, User
 
-ENVIRONMENTS = ('dev', 'prod')
+ENVIRONMENTS = ("dev", "prod")
 MAX_PER_RUN = 50
 
 
@@ -36,15 +37,21 @@ def is_test_username(username: str) -> bool:
 def find_test_users(environment: str | None = None) -> list[User]:
     """Every test user, or only one environment's, by username."""
     prefix = prefix_for(environment) if environment else TEST_USERNAME_PREFIX
-    return list(db.session.scalars(select(User).where(func.lower(User.username).startswith(prefix))
-                                   .order_by(func.lower(User.username))))
+    return list(
+        db.session.scalars(
+            select(User).where(func.lower(User.username).startswith(prefix)).order_by(func.lower(User.username))
+        )
+    )
 
 
 def next_numbers(environment: str, count: int) -> list[int]:
     """The next `count` numbers after the highest existing test-<env>-NN user."""
     prefix = prefix_for(environment)
-    taken = [int(match.group(1)) for user in find_test_users(environment)
-             if (match := fullmatch(rf"{prefix}(\d+)", user.username.lower()))]
+    taken = [
+        int(match.group(1))
+        for user in find_test_users(environment)
+        if (match := fullmatch(rf"{prefix}(\d+)", user.username.lower()))
+    ]
     start = max(taken, default=0) + 1
     return list(range(start, start + count))
 
@@ -68,9 +75,9 @@ def delete_test_user(user: User) -> dict[str, int]:
 
     counts = {}
     for name, statement in (
-            ('events', delete(Event).where(Event.user_id == user.id)),
-            ('bakes', delete(Bake).where(Bake.user_id == user.id)),         # cascades to bake steps
-            ('recipes', delete(Recipe).where(Recipe.owner_id == user.id)),  # cascades to steps and prerequisites
+        ("events", delete(Event).where(Event.user_id == user.id)),
+        ("bakes", delete(Bake).where(Bake.user_id == user.id)),  # cascades to bake steps
+        ("recipes", delete(Recipe).where(Recipe.owner_id == user.id)),  # cascades to steps and prerequisites
     ):
         counts[name] = db.session.execute(statement).rowcount
     db.session.delete(user)
@@ -79,40 +86,51 @@ def delete_test_user(user: User) -> dict[str, int]:
 
 def write_keys(path: Path, created: list[tuple[User, str]]):
     """Writes `username key` lines to a new file only the owner can read; refuses to overwrite."""
-    with fdopen(os_open(path, O_WRONLY | O_CREAT | O_EXCL, 0o600), 'w') as file:
+    with fdopen(os_open(path, O_WRONLY | O_CREAT | O_EXCL, 0o600), "w") as file:
         for user, key in created:
             file.write(f"{user.username} {key}\n")
 
 
-@click.group('test-users')
+@click.group("test-users")
 def users_command():
     """Create, list, and delete test users (test-dev-NN, test-prod-NN)."""
 
 
-@users_command.command('create')
-@click.option('--env', 'environment', type=click.Choice(ENVIRONMENTS), required=True,
-              help="Which prefix to use. Point DATABASE_URL at the matching database.")
-@click.option('--count', type=click.IntRange(1, MAX_PER_RUN), default=5, show_default=True)
-@click.option('--keys-file', type=click.Path(dir_okay=False, writable=True, path_type=Path), required=True,
-              help="A new file for the keys (never overwritten). Keep it out of the repo.")
-@click.option('--yes', is_flag=True, help="Don't ask for confirmation.")
+@users_command.command("create")
+@click.option(
+    "--env",
+    "environment",
+    type=click.Choice(ENVIRONMENTS),
+    required=True,
+    help="Which prefix to use. Point DATABASE_URL at the matching database.",
+)
+@click.option("--count", type=click.IntRange(1, MAX_PER_RUN), default=5, show_default=True)
+@click.option(
+    "--keys-file",
+    type=click.Path(dir_okay=False, writable=True, path_type=Path),
+    required=True,
+    help="A new file for the keys (never overwritten). Keep it out of the repo.",
+)
+@click.option("--yes", is_flag=True, help="Don't ask for confirmation.")
 @with_appcontext
 def create_command(environment, count, keys_file, yes):
     """Create test users; their keys go to --keys-file, never the terminal."""
     if keys_file.exists():
-        raise click.BadParameter(f"{keys_file} already exists", param_hint='--keys-file')
+        raise click.BadParameter(f"{keys_file} already exists", param_hint="--keys-file")
     names = [f"{prefix_for(environment)}{number:02d}" for number in next_numbers(environment, count)]
     if not yes:
         click.confirm(f"Create {', '.join(names)}?", abort=True)
 
     created = create_test_users(environment, count)
     write_keys(keys_file, created)
-    click.echo(f"Created {len(created)} test users. Keys are in {keys_file}: move them to the password "
-               f"manager, then delete the file.")
+    click.echo(
+        f"Created {len(created)} test users. Keys are in {keys_file}: move them to the password "
+        f"manager, then delete the file."
+    )
 
 
-@users_command.command('list')
-@click.option('--env', 'environment', type=click.Choice(ENVIRONMENTS))
+@users_command.command("list")
+@click.option("--env", "environment", type=click.Choice(ENVIRONMENTS))
 @with_appcontext
 def list_command(environment):
     """List test users with how much each has made."""
@@ -125,23 +143,25 @@ def list_command(environment):
         click.echo(f"{user.username}  created {user.created_at:%Y-%m-%d}  recipes={recipes} bakes={bakes}")
 
 
-@users_command.command('delete')
-@click.argument('usernames', nargs=-1, required=True)
-@click.option('--yes', is_flag=True, help="Don't ask for confirmation.")
+@users_command.command("delete")
+@click.argument("usernames", nargs=-1, required=True)
+@click.option("--yes", is_flag=True, help="Don't ask for confirmation.")
 @with_appcontext
 def delete_command(usernames, yes):
     """Delete test users and everything they made. Refuses any username without the test- prefix."""
     not_test = [name for name in usernames if not is_test_username(name)]
     if not_test:
-        raise click.BadParameter(f"not test users: {', '.join(not_test)}", param_hint='USERNAMES')
+        raise click.BadParameter(f"not test users: {', '.join(not_test)}", param_hint="USERNAMES")
 
     users = list(db.session.scalars(select(User).where(func.lower(User.username).in_([n.lower() for n in usernames]))))
     missing = sorted(set(n.lower() for n in usernames) - {user.username.lower() for user in users})
     if missing:
         raise click.ClickException(f"No such users: {', '.join(missing)}")
     if not yes:
-        click.confirm(f"Permanently delete {', '.join(u.username for u in users)} and their recipes, bakes, "
-                      f"and events?", abort=True)
+        click.confirm(
+            f"Permanently delete {', '.join(u.username for u in users)} and their recipes, bakes, and events?",
+            abort=True,
+        )
 
     for user in users:
         counts = delete_test_user(user)

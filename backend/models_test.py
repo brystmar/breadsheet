@@ -1,4 +1,5 @@
 """Unit tests for the SQLAlchemy models. None of these touch the database."""
+
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -9,11 +10,13 @@ from backend.models import Recipe, RecipeStep, Replacement, parse_v1_datetime
 
 def make_recipe(**kwargs) -> Recipe:
     data = {
-        "name":       "Test Loaf",
+        "name": "Test Loaf",
         "date_added": 1550307600000,  # 2019-02-16T09:00:00Z, in JS ms
         "start_time": 1550311200000,
-        "steps":      [{"number": 1, "text": "Mix", "then_wait": 1800, "note": "warm water"},
-                       {"number": 2, "text": "Fold", "then_wait": 3600}]
+        "steps": [
+            {"number": 1, "text": "Mix", "then_wait": 1800, "note": "warm water"},
+            {"number": 2, "text": "Fold", "then_wait": 3600},
+        ],
     }
     data.update(kwargs)
 
@@ -35,8 +38,9 @@ class TestParseV1Datetime:
             assert parse_v1_datetime(value, self.fallback) == self.fallback
 
     def test_iso_strings(self):
-        assert parse_v1_datetime("2019-02-16T09:00:00+00:00", self.fallback) == \
-               datetime(2019, 2, 16, 9, tzinfo=timezone.utc)
+        assert parse_v1_datetime("2019-02-16T09:00:00+00:00", self.fallback) == datetime(
+            2019, 2, 16, 9, tzinfo=timezone.utc
+        )
         assert parse_v1_datetime("2019-02-16T09:00:00", self.fallback).tzinfo == timezone.utc
 
     def test_invalid(self):
@@ -92,11 +96,13 @@ class TestRecipeModel:
         first, second = recipe.steps
 
         # Reorder, drop nothing, and add one new step
-        recipe.set_steps_from_v1([
-            {"step_id": str(second.id), "number": 2, "text": "Fold", "then_wait": 60},
-            {"step_id": str(first.id), "number": 1, "text": "Mix", "then_wait": 30},
-            {"step_id": "an-id-the-ui-made-up", "number": 3, "text": "Bake", "then_wait": 0}
-        ])
+        recipe.set_steps_from_v1(
+            [
+                {"step_id": str(second.id), "number": 2, "text": "Fold", "then_wait": 60},
+                {"step_id": str(first.id), "number": 1, "text": "Mix", "then_wait": 30},
+                {"step_id": "an-id-the-ui-made-up", "number": 3, "text": "Bake", "then_wait": 0},
+            ]
+        )
 
         assert recipe.steps[0] is second
         assert recipe.steps[1] is first
@@ -108,26 +114,42 @@ class TestRecipeModel:
         output = recipe.to_dict(dates_as_epoch=True)
 
         assert output == {
-            "id":              str(recipe.id),
-            "name":            "Test Loaf",
-            "author":          None,
-            "source":          None,
-            "url":             "https://example.com",
-            "difficulty":      "Beginner",
+            "id": str(recipe.id),
+            "name": "Test Loaf",
+            "author": None,
+            "source": None,
+            "url": "https://example.com",
+            "difficulty": "Beginner",
             "solve_for_start": True,
-            "length":          5400,
-            "date_added":      1550307600000.0,
-            "start_time":      1550311200000.0,
-            "last_modified":   1550307600000.0,
-            "steps":           [
-                {"step_id": str(recipe.steps[0].id), "number": 1, "text": "Mix", "then_wait": 1800,
-                 "note": "warm water"},
-                {"step_id": str(recipe.steps[1].id), "number": 2, "text": "Fold", "then_wait": 3600,
-                 "note": None}
-            ]
+            "length": 5400,
+            "date_added": 1550307600000.0,
+            "start_time": 1550311200000.0,
+            "last_modified": 1550307600000.0,
+            "steps": [
+                {
+                    "step_id": str(recipe.steps[0].id),
+                    "number": 1,
+                    "text": "Mix",
+                    "then_wait": 1800,
+                    "note": "warm water",
+                },
+                {"step_id": str(recipe.steps[1].id), "number": 2, "text": "Fold", "then_wait": 3600, "note": None},
+            ],
         }
-        assert list(output) == ["id", "name", "author", "source", "url", "difficulty", "solve_for_start",
-                                "length", "date_added", "start_time", "last_modified", "steps"]
+        assert list(output) == [
+            "id",
+            "name",
+            "author",
+            "source",
+            "url",
+            "difficulty",
+            "solve_for_start",
+            "length",
+            "date_added",
+            "start_time",
+            "last_modified",
+            "steps",
+        ]
 
     def test_to_dict_iso(self):
         output = make_recipe(author="").to_dict()
@@ -152,14 +174,10 @@ class TestRecipeStepModel:
 
 class TestReplacementModel:
     def test_to_dict(self):
-        rep = Replacement(scope='ingredients', old='ounce', new='oz')
+        rep = Replacement(scope="ingredients", old="ounce", new="oz")
 
-        assert rep.to_dict() == {
-            "scope": "ingredients",
-            "old":   "ounce",
-            "new":   "oz"
-        }
+        assert rep.to_dict() == {"scope": "ingredients", "old": "ounce", "new": "oz"}
 
     def test_repr(self):
-        rep = Replacement(scope='ingredients', old='ounce', new='oz')
+        rep = Replacement(scope="ingredients", old="ounce", new="oz")
         assert repr(rep) == "<Replacement Text | scope: ingredients, old: ounce, new: oz>"
