@@ -1,13 +1,15 @@
 """SQLAlchemy models: recipes, recipe_steps, and replacements (M1); users, recipe scopes, detail, categories, bakes (M2)."""
-from backend.database import db
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, LargeBinary, Text, UniqueConstraint, Uuid, func
-from sqlalchemy import false as sql_false, text as sql_text  # aliased: RecipeStep has a `text` column
-from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import Mapped, mapped_column, relationship
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, LargeBinary, Text, UniqueConstraint, Uuid, func
+from sqlalchemy import false as sql_false  # aliased: RecipeStep has a `text` column
+from sqlalchemy import text as sql_text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.database import db
 
 # Scheduling assumes this much hands-on time when a step's active_seconds is unknown (spec: unknown is not zero)
 UNKNOWN_HANDS_ON_SECONDS = 10 * 60

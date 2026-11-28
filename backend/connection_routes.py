@@ -1,16 +1,28 @@
 """Pairing Home Assistant and managing its connections: /api/v2/pairing-codes, /devices, /connections (breadsheet#27)."""
 import logging
-from backend import nudges, poll_cache, rate_limits
-from backend.api_v2 import ApiError, api_v2, json_body
-from backend.database import db
-from backend.devices import (CODE_LIFETIME, DEVICE_SCOPES, MAX_LABEL, PANEL_TOKEN_LIFETIME, clean_label,
-                             hash_secret, new_device_token, new_pairing_code, normalized_code, request_connection)
-from backend.models import Bake, Connection, PairingCode, PanelToken, utc_now
-from backend.recipe_routes_v2 import require_user
+from uuid import UUID
+
 from flask import current_app
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
-from uuid import UUID
+
+from backend import nudges, poll_cache, rate_limits
+from backend.api_v2 import ApiError, api_v2, json_body
+from backend.database import db
+from backend.devices import (
+    CODE_LIFETIME,
+    DEVICE_SCOPES,
+    MAX_LABEL,
+    PANEL_TOKEN_LIFETIME,
+    clean_label,
+    hash_secret,
+    new_device_token,
+    new_pairing_code,
+    normalized_code,
+    request_connection,
+)
+from backend.models import Bake, Connection, PairingCode, PanelToken, utc_now
+from backend.recipe_routes_v2 import require_user
 
 logger = logging.getLogger(__name__)
 

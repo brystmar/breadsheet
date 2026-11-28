@@ -5,9 +5,10 @@ in app.yaml); locally and in tests it's an in-process dict. Every call fails ope
 returns None, which callers treat as "nothing cached".
 """
 import logging
-from backend.environment import ON_APP_ENGINE
 from threading import Lock
 from time import monotonic
+
+from backend.environment import ON_APP_ENGINE
 
 logger = logging.getLogger(__name__)
 

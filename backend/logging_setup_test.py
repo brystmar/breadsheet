@@ -1,10 +1,12 @@
 """Tests for the logging setup: local and App Engine configs, and Cloud Logging's JSON lines."""
 import json
 import logging
+from unittest.mock import patch
+
+from flask import Flask
+
 from backend import logging_setup
 from backend.logging_setup import CloudLoggingFormatter, logging_config
-from flask import Flask
-from unittest.mock import patch
 
 
 def record(message='Hello %s', args=('world',), level=logging.INFO, exc_info=None) -> logging.LogRecord:

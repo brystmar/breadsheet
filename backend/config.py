@@ -1,8 +1,9 @@
 """Defines an object used to configure parameters for our Flask app."""
-from backend.database import ENGINE_OPTIONS, sqlalchemy_url
-from backend.environment import local
 from datetime import timedelta
 from os import environ
+
+from backend.database import ENGINE_OPTIONS, sqlalchemy_url
+from backend.environment import local
 
 
 class Config(object):

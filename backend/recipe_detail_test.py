@@ -1,10 +1,12 @@
 """Tests for recipe detail levels, the Then Wait, and drafts (breadsheet#30)."""
+from uuid import UUID
+
+from pytest import fixture, mark, raises
+from sqlalchemy.exc import IntegrityError
+
 from backend.database import db
 from backend.models import Recipe, RecipeStep, utc_now
 from backend.recipe_routes_v2_test import RECIPE, create, make_default, register
-from pytest import fixture, mark, raises
-from uuid import UUID
-from sqlalchemy.exc import IntegrityError
 
 HOUR = 3600
 

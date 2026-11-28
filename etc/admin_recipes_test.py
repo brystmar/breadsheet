@@ -1,7 +1,8 @@
 """Tests for the admin script's pieces that don't need a server, plus an export -> update round trip."""
+from hashlib import sha256
+
 from backend.recipe_routes_v2_test import RECIPE
 from etc.admin_recipes import editable, main, new_key
-from hashlib import sha256
 
 
 def test_new_key_matches_its_hash():

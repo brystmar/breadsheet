@@ -1,10 +1,11 @@
 """Tests for the Alembic migrations: the schema they build, and data changes made inside them."""
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from backend.database import db
 from flask_migrate import downgrade, upgrade
 from pytest import raises
 from sqlalchemy import text
+
+from backend.database import db
 
 
 def test_0003_backfills_default_slugs_oldest_first(app, database):

@@ -15,10 +15,12 @@ Never log request bodies, keys, cookies, SECRET_KEY, or database URLs.
 import json
 import logging
 import logging.config
-from backend.environment import GCP_PROJECT, ON_APP_ENGINE, local
 from datetime import datetime, timezone
-from flask import has_request_context, request
 from os import environ, makedirs, path
+
+from flask import has_request_context, request
+
+from backend.environment import GCP_PROJECT, ON_APP_ENGINE, local
 
 # Libraries that are chatty at DEBUG; their warnings and errors still come through
 QUIET_LOGGERS = ('sqlalchemy', 'urllib3', 'google', 'grpc', 'markdown')

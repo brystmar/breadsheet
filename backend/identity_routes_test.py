@@ -1,12 +1,14 @@
 """Tests for signup and sessions (/api/v2/users, /api/v2/session), against the local test Postgres."""
+from datetime import timedelta
+from unittest.mock import patch
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
+
 from backend.database import db
 from backend.identity import hash_key
 from backend.models import User, utc_now
-from datetime import timedelta
-from sqlalchemy import select
-from sqlalchemy.exc import OperationalError
-from unittest.mock import patch
-from uuid import UUID
 
 COOKIE = 'breadsheet_session'
 

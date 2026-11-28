@@ -1,11 +1,13 @@
 """Tests for Home Assistant pairing, device tokens, scopes, and connections (breadsheet#27)."""
 import re
+from datetime import timedelta
+
+from sqlalchemy import select
+
 from backend.bakes_test import LOAF, at, baker, clock, loaf, other  # noqa: F401 (fixtures)
 from backend.database import db
 from backend.models import Bake, Connection, Event, PairingCode
 from backend.recipe_routes_v2_test import create, register
-from datetime import timedelta
-from sqlalchemy import select
 
 CODE = re.compile(r'^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$')
 
@@ -241,8 +243,9 @@ def test_bakes_started_in_a_browser_say_web(app, baker, loaf, clock):
 
 def test_metrics_count_bakes_started_while_ha_was_paired(app, client):
     """Real time throughout: the metric compares the bake's start with the connection's pairing."""
-    from backend.metrics import run_metrics
     from datetime import datetime, timezone
+
+    from backend.metrics import run_metrics
     register(client, 'metric-baker')
     recipe = create(client, LOAF).json['recipe']
     start = lambda: client.post('/api/v2/bakes', json={  # noqa: E731

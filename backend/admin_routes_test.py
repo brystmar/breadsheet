@@ -1,10 +1,12 @@
 """Tests for the admin endpoints (breadsheet#28): the admin key, and creating and editing defaults."""
 import logging
-from backend.database import db
+
+from sqlalchemy import select
+
 from backend.connections_test import as_device, paired_token
+from backend.database import db
 from backend.models import Recipe, User
 from backend.recipe_routes_v2_test import RECIPE, create, register
-from sqlalchemy import select
 
 
 def admin_create(client, headers, body=None):

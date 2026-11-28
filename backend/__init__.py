@@ -1,13 +1,14 @@
 """Initialization file that creates the app and applies our config object."""
 import logging
-from backend.config import Config
-from backend.database import db, migrate
-from backend.logging_setup import configure_logging
+from os import path
+
 from flask import Flask
 from flask_cors import CORS
 from flask_restful import Api
-from os import path
 
+from backend.config import Config
+from backend.database import db, migrate
+from backend.logging_setup import configure_logging
 
 logger = logging.getLogger(__name__)
 
@@ -53,9 +54,9 @@ def create_app(config_class=Config):
 
 def register_endpoints(api: Api):
     """Define the functional and meta endpoints."""
-    from backend.recipe_routes import RecipeCollectionApi, RecipeApi
-    from backend.replacement_routes import ReplacementCollectionApi
     from backend.meta_routes import ReadmeApi
+    from backend.recipe_routes import RecipeApi, RecipeCollectionApi
+    from backend.replacement_routes import ReplacementCollectionApi
 
     api.add_resource(RecipeCollectionApi, '/api/v1/recipes')
     api.add_resource(RecipeApi, '/api/v1/recipe/<recipe_id>')
@@ -69,14 +70,14 @@ def register_endpoints(api: Api):
 
 def register_v2(app: Flask):
     """The /api/v2 blueprint (plain Flask views; see backend/api_v2.py)."""
-    from backend.api_v2 import api_v2, register_v2_http_errors
-    import backend.identity_routes  # noqa: F401 (registers its routes on the blueprint)
-    import backend.recipe_routes_v2  # noqa: F401
     import backend.admin_routes  # noqa: F401
     import backend.admin_user_routes  # noqa: F401
     import backend.bake_routes  # noqa: F401
-    import backend.event_routes  # noqa: F401
     import backend.connection_routes  # noqa: F401
+    import backend.event_routes  # noqa: F401
+    import backend.identity_routes  # noqa: F401 (registers its routes on the blueprint)
+    import backend.recipe_routes_v2  # noqa: F401
+    from backend.api_v2 import api_v2, register_v2_http_errors
 
     app.register_blueprint(api_v2)
     register_v2_http_errors(app)

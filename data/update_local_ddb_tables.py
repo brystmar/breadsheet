@@ -1,8 +1,8 @@
 """Replaces all data in local DynamoDB tables with data from the cloud database."""
-from boto3 import resource, client
 from os import environ
-from dotenv import load_dotenv
 
+from boto3 import client, resource
+from dotenv import load_dotenv
 
 # Environment variables
 load_dotenv()

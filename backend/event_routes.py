@@ -1,5 +1,6 @@
 """POST /api/v2/events: product events only the browser knows about (breadsheet#34; spec: Usage metrics)."""
 import logging
+
 from backend import events
 from backend.api_v2 import ApiError, api_v2, json_body
 from backend.bake_routes import owned_bake_or_404

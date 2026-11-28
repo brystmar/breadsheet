@@ -1,9 +1,18 @@
 """Unit tests for the DynamoDB migration's transforms. None of these touch DynamoDB or Postgres."""
 from datetime import datetime, timezone
 from decimal import Decimal
-from etc.migrate_dynamodb import MigrationError, comparable_recipes, parse_dynamodb_datetime, plain, \
-    to_recipe, to_replacement, uuid7_at
+
 from pytest import raises
+
+from etc.migrate_dynamodb import (
+    MigrationError,
+    comparable_recipes,
+    parse_dynamodb_datetime,
+    plain,
+    to_recipe,
+    to_replacement,
+    uuid7_at,
+)
 
 # Shaped like a production item after plain(): ISO strings, ints, every step with a note
 ITEM = {

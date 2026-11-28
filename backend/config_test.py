@@ -1,8 +1,9 @@
 """Unit tests for configuration. They must not depend on the git-ignored .env, which CI doesn't have."""
+from pytest import raises
+
 from backend import create_app
 from backend.config import Config
 from backend.database import sqlalchemy_url
-from pytest import raises
 
 
 def test_the_app_refuses_to_start_without_a_secret_key():

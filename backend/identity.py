@@ -6,18 +6,20 @@ values, so a fast SHA-256 is the right hash (slow password hashes exist to prote
 passwords). Browsers stay signed in with Flask's signed session cookie, which holds the user id and
 a short fingerprint of the key hash, so a future key reset would end every existing session.
 """
-from backend.database import db
-from backend.devices import bearer_token, require_scope, token_access
-from backend.models import User, normalized_username, utc_now
-from backend.username_words import has_blocked_word
 from datetime import timedelta
-from flask import session
 from hashlib import sha256
 from hmac import compare_digest
 from re import fullmatch
 from secrets import token_urlsafe
-from sqlalchemy import func, select
 from uuid import UUID
+
+from flask import session
+from sqlalchemy import func, select
+
+from backend.database import db
+from backend.devices import bearer_token, require_scope, token_access
+from backend.models import User, normalized_username, utc_now
+from backend.username_words import has_blocked_word
 
 KEY_BYTES = 16  # 128 bits, shown as 22 URL-safe characters
 

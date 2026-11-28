@@ -1,10 +1,11 @@
 """Tests for `flask --app main admins` (breadsheet#86)."""
+from pytest import fixture
+from sqlalchemy import func, select
+
 from backend.admin_users import admins_command
 from backend.database import db
 from backend.models import Event, User
 from backend.recipe_routes_v2_test import register
-from pytest import fixture
-from sqlalchemy import func, select
 
 
 @fixture

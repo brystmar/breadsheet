@@ -1,10 +1,12 @@
 """Per-IP fixed-window rate limits, counted in the shared cache. A cache outage lets requests through."""
+from dataclasses import dataclass
+from time import time
+
+from flask import request
+
 from backend.api_v2 import ApiError
 from backend.cache import cache
 from backend.environment import ON_APP_ENGINE
-from dataclasses import dataclass
-from flask import request
-from time import time
 
 
 @dataclass(frozen=True)

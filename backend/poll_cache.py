@@ -16,10 +16,11 @@ Everything here can be rebuilt: a missing entry costs one Postgres query. A cach
 empty bake list; every other request checks the token against Postgres.
 """
 import logging
-from backend.cache import cache
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID, uuid4
+
+from backend.cache import cache
 
 logger = logging.getLogger(__name__)
 

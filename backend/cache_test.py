@@ -1,7 +1,8 @@
 """Tests for the local cache used in development and tests (App Engine uses memcache)."""
 import logging
-from backend.cache import LocalCache
 from unittest.mock import patch
+
+from backend.cache import LocalCache
 
 
 def test_incr_and_get():

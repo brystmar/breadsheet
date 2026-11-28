@@ -1,11 +1,12 @@
 """Tests for product events and usage metrics (breadsheet#34)."""
+from sqlalchemy import select
+
 from backend.bakes_test import LOAF, at, baker, check_off, clock, loaf, other, skip, started  # noqa: F401 (fixtures)
 from backend.database import db
 from backend.events import agent_name
 from backend.metrics import METRICS, metrics_command, run_metrics
 from backend.models import Event, User
 from backend.recipe_routes_v2_test import create, register
-from sqlalchemy import select
 
 
 def recorded(app, event_type=None) -> list[Event]:

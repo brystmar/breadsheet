@@ -7,8 +7,9 @@ git-ignored and never deployed, so on App Engine this load is a no-op and the va
 env_variables.yaml. load_dotenv() never overrides variables that are already set, so a
 one-off `DATABASE_URL_UNPOOLED=... flask db upgrade` still wins.
 """
-from dotenv import load_dotenv
 from os import environ
+
+from dotenv import load_dotenv
 
 load_dotenv()
 

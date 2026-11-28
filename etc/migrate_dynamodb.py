@@ -28,6 +28,9 @@ from sys import exit
 from urllib.request import Request, urlopen
 from uuid import UUID
 
+from sqlalchemy import func, select, text
+from sqlalchemy.engine import make_url
+
 from backend import create_app
 from backend.config import Config
 from backend.database import db, sqlalchemy_url
@@ -35,8 +38,6 @@ from backend.functions import replace_text
 from backend.models import Recipe, RecipeStep, Replacement
 from backend.recipe_routes import RecipeCollectionApi
 from backend.replacement_routes import ReplacementCollectionApi
-from sqlalchemy import func, select, text
-from sqlalchemy.engine import make_url
 
 # Production DynamoDB. Fixed here on purpose: local .env points at a copy in us-east-2.
 DYNAMODB_REGION = 'us-west-1'
@@ -167,8 +168,9 @@ def to_replacement(item: dict) -> Replacement:
 
 def fetch_json(url: str) -> dict:
     # certifi's CA bundle, since python.org builds of Python on macOS ship without root certificates
-    import certifi
     from ssl import create_default_context
+
+    import certifi
 
     request = Request(url, headers={'User-Agent': 'breadsheet-migration'})
     with urlopen(request, timeout=30, context=create_default_context(cafile=certifi.where())) as response:

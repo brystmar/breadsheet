@@ -6,15 +6,17 @@ that user and carrying all four scopes. Codes and tokens are random, so SHA-256 
 keys); only hashes are stored. Tokens don't expire; they're revoked.
 """
 import re
+from datetime import timedelta
+from hashlib import sha256
+from secrets import choice, token_urlsafe
+
+from flask import g, request
+from sqlalchemy import select
+
 from backend import poll_cache
 from backend.api_v2 import ApiError
 from backend.database import db
 from backend.models import Connection, PanelToken, User, utc_now
-from datetime import timedelta
-from flask import g, request
-from hashlib import sha256
-from secrets import choice, token_urlsafe
-from sqlalchemy import select
 
 DEVICE_SCOPES = ('recipes:read', 'recipes:write', 'bakes:read', 'bakes:write')
 # Panel tokens (breadsheet-hass#5) open the bake view inside Home Assistant: bakes only, never recipes or the account

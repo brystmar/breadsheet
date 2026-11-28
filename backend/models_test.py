@@ -1,8 +1,10 @@
 """Unit tests for the SQLAlchemy models. None of these touch the database."""
-from backend.models import Recipe, RecipeStep, Replacement, parse_v1_datetime
 from datetime import datetime, timezone
-from pytest import raises
 from uuid import UUID
+
+from pytest import raises
+
+from backend.models import Recipe, RecipeStep, Replacement, parse_v1_datetime
 
 
 def make_recipe(**kwargs) -> Recipe:

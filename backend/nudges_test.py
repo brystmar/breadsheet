@@ -1,12 +1,14 @@
 """Tests for webhook nudges to Home Assistant (breadsheet#93)."""
 import logging
+
+from pytest import fixture, mark
+from sqlalchemy import select
+
 from backend import nudges
 from backend.bakes_test import at, baker, clock, loaf, other, start, started  # noqa: F401 (fixtures)
 from backend.connections_test import as_device, paired_token
 from backend.database import db
 from backend.models import Connection
-from pytest import fixture, mark
-from sqlalchemy import select
 
 HOOK = 'https://hooks.example.com/api/webhook/abc123'
 OTHER_HOOK = 'https://ha.example.net/api/webhook/def456'

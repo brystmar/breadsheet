@@ -1,13 +1,15 @@
 """Tests for Fancy alerts with Home Assistant, the alert filter, and cheap idle polls (breadsheet#33)."""
+from contextlib import contextmanager
+from uuid import uuid4
+
+from pytest import fixture
+from sqlalchemy import event
+
 from backend import poll_cache
 from backend.bakes_test import at, baker, clock, loaf, other, start, started  # noqa: F401 (fixtures)
 from backend.cache import cache
 from backend.connections_test import as_device, issue_code, pair, paired_token
 from backend.database import db
-from contextlib import contextmanager
-from pytest import fixture
-from sqlalchemy import event
-from uuid import uuid4
 
 POLL = '/api/v2/bakes?status=active&alert=fancy'
 

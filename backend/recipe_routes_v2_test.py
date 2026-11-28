@@ -1,10 +1,12 @@
 """Tests for v2 recipes (breadsheet#29): scopes, permissions, copying, slugs and suffixes, and lookups."""
+from json import dumps
+
+from pytest import fixture
+from sqlalchemy import select
+
 from backend.database import db
 from backend.models import Recipe, RecipeStep, utc_now
 from backend.slugs import is_public_suffix
-from json import dumps
-from pytest import fixture
-from sqlalchemy import select
 
 RECIPE = {
     "name":       "Weekend Rye",

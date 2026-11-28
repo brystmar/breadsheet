@@ -4,9 +4,10 @@ object fields the API has. A failure here means the contract changed: if that's 
 things (see Stability in the doc), and the doc changes with it.
 """
 import re
+from pathlib import Path
+
 from backend.bakes_test import at, baker, clock, loaf, started  # noqa: F401 (fixtures)
 from backend.recipe_routes_v2_test import create, register
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOC = (ROOT / 'docs' / 'api-v2.md').read_text()

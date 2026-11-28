@@ -1,7 +1,8 @@
 import logging
+from os import path
+
 from flask_restful import Resource
 from markdown import markdown
-from os import path
 
 logger = logging.getLogger(__name__)
 

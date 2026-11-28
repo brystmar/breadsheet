@@ -8,15 +8,18 @@ records no events. The usage metrics leave test users out (backend/metrics.py).
 Keys are shown once: `create` writes them to a new file (readable only by you) instead of printing them.
 Move them into the password manager and delete the file. Never put them in `.env`, docs, or fixtures.
 """
+from os import O_CREAT, O_EXCL, O_WRONLY, fdopen
+from os import open as os_open
+from pathlib import Path
+from re import fullmatch
+
 import click
+from flask.cli import with_appcontext
+from sqlalchemy import delete, func, select
+
 from backend.database import db
 from backend.identity import TEST_USERNAME_PREFIX, generate_key, hash_key
 from backend.models import Bake, Event, Recipe, User
-from flask.cli import with_appcontext
-from os import O_CREAT, O_EXCL, O_WRONLY, fdopen, open as os_open
-from pathlib import Path
-from re import fullmatch
-from sqlalchemy import delete, func, select
 
 ENVIRONMENTS = ('dev', 'prod')
 MAX_PER_RUN = 50

@@ -10,6 +10,7 @@ The API itself always uses internal ids; slugs and suffixes exist only for URLs.
 import re
 import unicodedata
 from secrets import choice
+
 from sqlalchemy import select
 
 SLUG_MAX_LENGTH = 60

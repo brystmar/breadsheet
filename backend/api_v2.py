@@ -12,10 +12,12 @@ The /api/v2 blueprint and its conventions, shared by every v2 endpoint:
 Plain Flask views, not Flask-RESTful (unmaintained); v1 keeps Flask-RESTful.
 """
 import logging
-from backend.database import db
+
 from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import OperationalError
 from werkzeug.exceptions import HTTPException
+
+from backend.database import db
 
 logger = logging.getLogger(__name__)
 

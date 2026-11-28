@@ -1,4 +1,9 @@
 """Tests for the admin users and metrics endpoints (breadsheet#87)."""
+from datetime import timedelta
+
+from pytest import fixture
+from sqlalchemy import select
+
 from backend.admin_routes_test import make_admin
 from backend.bakes_test import LOAF, clock, started  # noqa: F401 (fixtures)
 from backend.database import db
@@ -6,9 +11,6 @@ from backend.metrics import METRICS
 from backend.models import Event, User
 from backend.recipe_routes_v2_test import create, register
 from backend.smoke_users import create_test_users
-from datetime import timedelta
-from pytest import fixture
-from sqlalchemy import select
 
 
 @fixture

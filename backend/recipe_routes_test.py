@@ -1,8 +1,10 @@
 """Tests for the v1 recipe endpoints, against the local test Postgres. v1 is read-only (breadsheet#28)."""
+from uuid import UUID, uuid7
+
+from pytest import mark
+
 from backend.database import db
 from backend.models import Recipe
-from pytest import mark
-from uuid import UUID, uuid7
 
 RECIPE = {
     "name":            "Country Sourdough",
@@ -100,8 +102,9 @@ class TestWritesAreOff:
 
 class TestErrorLogging:
     def test_database_errors_are_logged_at_error_with_traceback(self, client, caplog):
-        from sqlalchemy.exc import OperationalError
         from unittest.mock import patch
+
+        from sqlalchemy.exc import OperationalError
 
         outage = OperationalError('SELECT', None, Exception('connection refused'))
         with patch('backend.recipe_routes.db.session.scalars', side_effect=outage):

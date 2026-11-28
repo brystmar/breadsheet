@@ -1,12 +1,13 @@
 """Tests for test users and `flask --app main test-users`."""
-from backend.bakes_test import LOAF, check_off, at, clock, started  # noqa: F401 (fixtures)
+from pytest import fixture
+from sqlalchemy import func, select
+
+from backend.bakes_test import LOAF, at, check_off, clock, started  # noqa: F401 (fixtures)
 from backend.database import db
 from backend.metrics import run_metrics
 from backend.models import Bake, Event, Recipe, User
 from backend.recipe_routes_v2_test import create, register
 from backend.smoke_users import create_test_users, find_test_users, users_command
-from pytest import fixture
-from sqlalchemy import func, select
 
 
 def count(model) -> int:

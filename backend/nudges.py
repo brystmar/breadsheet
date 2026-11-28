@@ -17,14 +17,16 @@ import ipaddress
 import logging
 import socket
 import ssl
+from http.client import HTTPException, HTTPSConnection
+from threading import Thread
+from urllib.parse import urlsplit
+
+from flask import current_app
+from sqlalchemy import select
+
 from backend.database import db
 from backend.devices import request_connection
 from backend.models import Connection
-from flask import current_app
-from http.client import HTTPException, HTTPSConnection
-from sqlalchemy import select
-from threading import Thread
-from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 

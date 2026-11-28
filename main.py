@@ -1,9 +1,11 @@
 """Entrypoint: App Engine's gunicorn serves `main:app` (see app.yaml); locally, run this file."""
 import logging
+
+from flask import redirect, request
+
 from backend import create_app
 from backend.config import Config
 from backend.environment import ON_APP_ENGINE, local
-from flask import redirect, request
 
 # Logging, the database, CORS, and the API endpoints are all set up in create_app()
 app = create_app()

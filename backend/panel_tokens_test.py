@@ -1,12 +1,14 @@
 """Tests for Home Assistant's panel tokens (breadsheet-hass#5)."""
+from datetime import timedelta
+
+from pytest import fixture
+from sqlalchemy import select
+
 from backend import nudges
 from backend.bakes_test import at, baker, clock, loaf, other, started  # noqa: F401 (fixtures)
 from backend.connections_test import as_device, paired_token
 from backend.database import db
 from backend.models import PanelToken
-from datetime import timedelta
-from pytest import fixture
-from sqlalchemy import select
 
 
 @fixture

@@ -6,15 +6,17 @@ the website. Run it like a migration: point DATABASE_URL at the database for tha
 `create` makes a user directly (reserved names allowed, no signup event or rate limit) and writes the key to a
 new file only you can read, never the terminal.
 """
+from pathlib import Path
+from re import fullmatch
+
 import click
+from flask.cli import with_appcontext
+from sqlalchemy import select
+
 from backend.database import db
 from backend.identity import USERNAME_PATTERN, generate_key, hash_key, normalized_username_column, username_taken
 from backend.models import User, normalized_username
 from backend.smoke_users import write_keys
-from flask.cli import with_appcontext
-from pathlib import Path
-from re import fullmatch
-from sqlalchemy import select
 
 
 def find_users(usernames) -> tuple[list[User], list[str]]:

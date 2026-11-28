@@ -1,10 +1,12 @@
 import logging
-from backend.database import db
-from backend.models import Replacement
+
 from flask import request
 from flask_restful import Resource
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
+
+from backend.database import db
+from backend.models import Replacement
 
 logger = logging.getLogger(__name__)
 

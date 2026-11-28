@@ -1,6 +1,7 @@
 """Replaces all data in the primary cloud DynamoDB table with data from a specified source."""
-from boto3 import resource, client
 from os import environ
+
+from boto3 import client, resource
 from env_tools import apply_env
 
 # Environment variables

@@ -4,9 +4,11 @@ happen, inside the request's own transaction, so an event exists exactly when it
 Pseudonymous by design: a user id, never an IP address, user agent, or free text.
 """
 import re
+
+from flask import g, has_request_context, request
+
 from backend.database import db
 from backend.models import Event
-from flask import g, has_request_context, request
 
 # What the server records as it happens
 USER_REGISTERED = 'user_registered'

@@ -1,13 +1,15 @@
 """Config file for extending pytest functionality to packages w/o native support."""
-from backend import create_app
-from backend.config import Config
-from backend.database import db
-from flask_migrate import downgrade, upgrade
 from hashlib import sha256
 from os import environ
+
+from flask_migrate import downgrade, upgrade
 from pytest import fail, fixture, skip
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
+
+from backend import create_app
+from backend.config import Config
+from backend.database import db
 
 # Disposable local Postgres from docker-compose (`docker compose up -d breadsheet-db`); never Neon
 TEST_DATABASE_URL = environ.get('TEST_DATABASE_URL',

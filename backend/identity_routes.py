@@ -1,12 +1,22 @@
 """Signup, username checks, and browser sessions: /api/v2/users, /api/v2/usernames, /api/v2/session (breadsheet#26)."""
 import logging
+
+from sqlalchemy.exc import IntegrityError
+
 from backend import events, rate_limits
 from backend.api_v2 import ApiError, api_v2, json_body
 from backend.database import db
-from backend.identity import (current_user, end_session, find_user_by_key, generate_key, hash_key,
-                              start_session, username_problem, username_taken)
+from backend.identity import (
+    current_user,
+    end_session,
+    find_user_by_key,
+    generate_key,
+    hash_key,
+    start_session,
+    username_problem,
+    username_taken,
+)
 from backend.models import User
-from sqlalchemy.exc import IntegrityError
 
 logger = logging.getLogger(__name__)
 

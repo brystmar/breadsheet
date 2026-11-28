@@ -1,7 +1,9 @@
 """Unit tests for keys and usernames; session behavior is covered in identity_routes_test.py."""
-from backend.identity import (RESERVED_USERNAMES, generate_key, hash_key, key_fingerprint, username_problem)
 from hashlib import sha256
+
 from pytest import mark
+
+from backend.identity import RESERVED_USERNAMES, generate_key, hash_key, key_fingerprint, username_problem
 
 
 def test_generate_key():

@@ -1,6 +1,7 @@
 """Tests for slugs and public suffixes."""
-from backend.slugs import SUFFIX_LENGTH, is_public_suffix, slugify
 from pytest import mark
+
+from backend.slugs import SUFFIX_LENGTH, is_public_suffix, slugify
 
 
 @mark.parametrize('name, slug', [
