@@ -44,8 +44,8 @@ class RecipeCollectionApi(Resource):
             output = [recipe.to_dict(dates_as_epoch=True) for recipe in recipes]
 
             return {'message': 'Success', 'data': output}, 200
-        except SQLAlchemyError as e:
-            error_msg = f"Error attempting to retrieve or compile recipe list."
+        except SQLAlchemyError:
+            error_msg = "Error attempting to retrieve or compile recipe list."
             logger.exception(error_msg)
             return {'message': 'Error', 'data': error_msg}, 500
 
@@ -64,7 +64,7 @@ class RecipeApi(Resource):
                 return {'message': 'Not Found', 'data': f'Recipe {recipe_id} not found.'}, 404
 
             return {'message': 'Success', 'data': recipe.to_dict(dates_as_epoch=True)}, 200
-        except SQLAlchemyError as e:
+        except SQLAlchemyError:
             error_msg = f"Error attempting to retrieve recipe {recipe_id}."
             logger.exception(error_msg)
             return {'message': 'Error', 'data': error_msg}, 500

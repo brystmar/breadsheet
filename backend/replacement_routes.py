@@ -33,7 +33,7 @@ class ReplacementCollectionApi(Resource):
         try:
             items = db.session.scalars(query).all()
 
-        except SQLAlchemyError as e:
+        except SQLAlchemyError:
             error_msg = f"Error searching for scope {scope}."
             logger.exception(error_msg)
             return {'message': 'Error', 'data': error_msg}, 404
@@ -84,7 +84,7 @@ class ReplacementCollectionApi(Resource):
             else:
                 return {'message': 'Created', 'data': 'Replacement record created.'}, 201
 
-        except SQLAlchemyError as e:
+        except SQLAlchemyError:
             db.session.rollback()
             error_msg = f"Error updating scope: {scope}, old: {old_value}, new: {data.get('new')}."
             logger.exception(error_msg)
@@ -94,12 +94,12 @@ class ReplacementCollectionApi(Resource):
         """Removes the specified entry."""
 
         if not scope or not old_value:
-            error_msg = f"Invalid request: must provide values for scope & old."
+            error_msg = "Invalid request: must provide values for scope & old."
             return {'message': 'Error', 'data': error_msg}, 400
 
         try:
             item = get_replacement(scope, old_value)
-        except SQLAlchemyError as e:
+        except SQLAlchemyError:
             logger.exception("Error retrieving replacement %s/%s", scope, old_value)
             item = None
 
@@ -114,7 +114,7 @@ class ReplacementCollectionApi(Resource):
             logger.info("Deleted %s", footprint)
             return {'message': 'Success', 'data': f'{footprint} deleted successfully.'}, 200
 
-        except SQLAlchemyError as e:
+        except SQLAlchemyError:
             db.session.rollback()
             error_msg = f"Error attempting to delete recipe {item}."
             logger.exception(error_msg)

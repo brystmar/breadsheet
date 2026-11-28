@@ -1,5 +1,4 @@
 import logging
-from flask import request
 from flask_restful import Resource
 from markdown import markdown
 from os import path
@@ -23,12 +22,12 @@ class ReadmeApi(Resource):
                 output = markdown(content)
                 return {'message': 'Success', 'data': output}, 200
 
-        except FileNotFoundError as e:
-            error_msg = f"File not found."
+        except FileNotFoundError:
+            error_msg = "File not found."
             logger.exception(error_msg)
             return {'message': 'Error', 'data': error_msg}, 404
 
-        except ValueError as e:
-            error_msg = f"Error attempting to compile the README file.)"
+        except ValueError:
+            error_msg = "Error attempting to compile the README file.)"
             logger.exception(error_msg)
             return {'message': 'Error', 'data': error_msg}, 500
