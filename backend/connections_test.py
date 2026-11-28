@@ -277,15 +277,18 @@ def test_metrics_count_bakes_started_while_ha_was_paired(app, client):
 
     register(client, "metric-baker")
     recipe = create(client, LOAF).json["recipe"]
-    start = lambda: client.post(
-        "/api/v2/bakes",
-        json={  # noqa: E731
-            "recipe_id": recipe["id"],
-            "anchor_type": "start",
-            "time_zone": "America/Los_Angeles",
-            "anchor_time": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
-        },
-    )
+
+    def start():
+        return client.post(
+            "/api/v2/bakes",
+            json={
+                "recipe_id": recipe["id"],
+                "anchor_type": "start",
+                "time_zone": "America/Los_Angeles",
+                "anchor_time": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+            },
+        )
+
     assert start().status_code == 201  # before pairing
     paired_token(app, client)
     assert start().status_code == 201  # while paired
