@@ -589,6 +589,9 @@ docker compose up -d breadsheet-db   # local Postgres 18 on port 5433 (data in t
   instead of skipping every test. No secrets, no Neon.
 
 ## Coding Conventions
+- Ruff lints and formats (`ruff.toml`: line length 120, double quotes, sorted imports). Run
+  `.venv/bin/ruff check --fix . && .venv/bin/ruff format .` before committing; CI fails on either. Reformat-only
+  commits go in `.git-blame-ignore-revs`.
 - `local` and `ON_APP_ENGINE` (from `backend/environment.py`) control local vs. cloud behavior
 - Datetimes stored as UTC; v1 `to_dict()` returns ISO strings by default, or epoch ms
   with `dates_as_epoch=True`
