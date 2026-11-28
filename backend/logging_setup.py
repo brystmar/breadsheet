@@ -16,7 +16,7 @@ Never log request bodies, keys, cookies, SECRET_KEY, or database URLs.
 import json
 import logging
 import logging.config
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from os import environ, makedirs, path
 
 from flask import has_request_context, request
@@ -45,7 +45,7 @@ class CloudLoggingFormatter(logging.Formatter):
         entry = {
             "severity": record.levelname,
             "message": message,
-            "time": datetime.fromtimestamp(record.created, timezone.utc).isoformat(),
+            "time": datetime.fromtimestamp(record.created, UTC).isoformat(),
             "logger": record.name,
             "logging.googleapis.com/sourceLocation": {
                 "file": record.pathname,

@@ -15,7 +15,7 @@ class ReadmeApi(Resource):
 
         try:
             # Open the README file
-            with open(path.curdir + "/README.md", "r") as markdown_readme:
+            with open(path.curdir + "/README.md") as markdown_readme:
                 # Read the file
                 content = markdown_readme.read()
 
