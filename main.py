@@ -31,5 +31,5 @@ def handle_before_request():
 
 
 if __name__ == "__main__" and local:
-    logger.info("Running locally at http://127.0.0.1:%s", Config.BOUND_PORT)
-    app.run(host="127.0.0.1", port=Config.BOUND_PORT, debug=True)
+    logger.info("Running locally at http://%s:%s", Config.BIND_HOST, Config.BOUND_PORT)
+    app.run(host=Config.BIND_HOST, port=Config.BOUND_PORT, debug=True)
