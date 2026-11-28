@@ -6,38 +6,74 @@ values, so a fast SHA-256 is the right hash (slow password hashes exist to prote
 passwords). Browsers stay signed in with Flask's signed session cookie, which holds the user id and
 a short fingerprint of the key hash, so a future key reset would end every existing session.
 """
-from backend.database import db
-from backend.devices import bearer_token, require_scope, token_access
-from backend.models import User, normalized_username, utc_now
-from backend.username_words import has_blocked_word
+
 from datetime import timedelta
-from flask import session
 from hashlib import sha256
 from hmac import compare_digest
 from re import fullmatch
 from secrets import token_urlsafe
-from sqlalchemy import func, select
 from uuid import UUID
+
+from flask import session
+from sqlalchemy import func, select
+
+from backend.database import db
+from backend.devices import bearer_token, require_scope, token_access
+from backend.models import User, normalized_username, utc_now
+from backend.username_words import has_blocked_word
 
 KEY_BYTES = 16  # 128 bits, shown as 22 URL-safe characters
 
-USERNAME_PATTERN = r'[A-Za-z][A-Za-z0-9_-]{2,29}'
+USERNAME_PATTERN = r"[A-Za-z][A-Za-z0-9_-]{2,29}"
 
 # Matched in lowercase with `-` and `_` removed, so sign_in and t-berg count too (breadsheet#83)
-RESERVED_USERNAMES = frozenset({
-    'admin', 'administrator', 'api', 'bread', 'breadsheet', 'prep', 'root', 'brystmar', 'thomas', 'tberg',
-    # Authority, so nobody looks official
-    'mod', 'moderator', 'staff', 'support', 'help', 'official', 'team', 'system', 'security', 'owner', 'contact',
-    # Placeholders
-    'null', 'undefined', 'none', 'anonymous', 'deleted', 'guest', 'user',
-    # Site words
-    'community', 'recipes', 'bakes', 'privacy', 'signin', 'register', 'profile',
-})
+RESERVED_USERNAMES = frozenset(
+    {
+        "admin",
+        "administrator",
+        "api",
+        "bread",
+        "breadsheet",
+        "prep",
+        "root",
+        "brystmar",
+        "thomas",
+        "tberg",
+        # Authority, so nobody looks official
+        "mod",
+        "moderator",
+        "staff",
+        "support",
+        "help",
+        "official",
+        "team",
+        "system",
+        "security",
+        "owner",
+        "contact",
+        # Placeholders
+        "null",
+        "undefined",
+        "none",
+        "anonymous",
+        "deleted",
+        "guest",
+        "user",
+        # Site words
+        "community",
+        "recipes",
+        "bakes",
+        "privacy",
+        "signin",
+        "register",
+        "profile",
+    }
+)
 
 # Test users (test-dev-NN, test-prod-NN) are made only by `flask --app main test-users`, never by signup
-TEST_USERNAME_PREFIX = 'test-'
+TEST_USERNAME_PREFIX = "test-"
 # Prefixes matched with separators removed, so bread-sheet-team counts too
-RESERVED_PREFIXES = ('breadsheet', 'admin')
+RESERVED_PREFIXES = ("breadsheet", "admin")
 
 RESERVED = "That username is reserved. Please pick another."
 NOT_AVAILABLE = "That username isn't available. Please pick another."
@@ -51,12 +87,12 @@ def generate_key() -> str:
 
 
 def hash_key(key: str) -> bytes:
-    return sha256(key.encode('utf-8')).digest()
+    return sha256(key.encode("utf-8")).digest()
 
 
 def key_fingerprint(key_hash: bytes) -> str:
     """A short, non-reversible tag of the key hash, stored in the session cookie."""
-    return sha256(b'session:' + key_hash).hexdigest()[:16]
+    return sha256(b"session:" + key_hash).hexdigest()[:16]
 
 
 def username_problem(username, allow_reserved: bool = False) -> str | None:
@@ -65,11 +101,13 @@ def username_problem(username, allow_reserved: bool = False) -> str | None:
     someone (breadsheet#87) pass `allow_reserved`; the format and word filter still apply.
     """
     if not isinstance(username, str) or not fullmatch(USERNAME_PATTERN, username):
-        return ("Usernames are 3 to 30 characters: letters, numbers, underscores, and hyphens, "
-                "starting with a letter.")
-    compact = username.lower().replace('-', '').replace('_', '')
-    if not allow_reserved and (compact in RESERVED_USERNAMES or compact.startswith(RESERVED_PREFIXES)
-            or normalized_username(username).startswith(normalized_username(TEST_USERNAME_PREFIX))):
+        return "Usernames are 3 to 30 characters: letters, numbers, underscores, and hyphens, starting with a letter."
+    compact = username.lower().replace("-", "").replace("_", "")
+    if not allow_reserved and (
+        compact in RESERVED_USERNAMES
+        or compact.startswith(RESERVED_PREFIXES)
+        or normalized_username(username).startswith(normalized_username(TEST_USERNAME_PREFIX))
+    ):
         return RESERVED
     if has_blocked_word(username):
         return NOT_AVAILABLE
@@ -84,7 +122,7 @@ def username_taken(username: str) -> bool:
 
 def normalized_username_column():
     """The SQL twin of normalized_username(), matching the unique index on users."""
-    return func.replace(func.lower(User.username), '-', '_')
+    return func.replace(func.lower(User.username), "-", "_")
 
 
 def find_user_by_key(key) -> User | None:
@@ -103,8 +141,8 @@ def start_session(user: User):
     """Signs this browser in as the user (a permanent cookie, refreshed on each request)."""
     session.clear()
     session.permanent = True
-    session['uid'] = str(user.id)
-    session['kf'] = key_fingerprint(user.key_hash)
+    session["uid"] = str(user.id)
+    session["kf"] = key_fingerprint(user.key_hash)
 
 
 def end_session():
@@ -123,7 +161,7 @@ def current_user(scope: str | None = None) -> User | None:
         require_scope(scopes, scope)
         return user
 
-    uid, fingerprint = session.get('uid'), session.get('kf')
+    uid, fingerprint = session.get("uid"), session.get("kf")
     if not uid or not fingerprint:
         return None
 

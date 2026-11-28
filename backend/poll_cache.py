@@ -15,11 +15,13 @@ each poll queried Postgres, Neon would never suspend. So two things live in the 
 Everything here can be rebuilt: a missing entry costs one Postgres query. A cached token only ever earns an
 empty bake list; every other request checks the token against Postgres.
 """
+
 import logging
-from backend.cache import cache
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID, uuid4
+
+from backend.cache import cache
 
 logger = logging.getLogger(__name__)
 
@@ -35,15 +37,15 @@ class CachedToken:
 
 
 def _token_key(token_hash: bytes) -> str:
-    return f'tok:{token_hash.hex()}'
+    return f"tok:{token_hash.hex()}"
 
 
 def _generation_key(user_id) -> str:
-    return f'fgen:{user_id}'
+    return f"fgen:{user_id}"
 
 
 def _note_key(user_id) -> str:
-    return f'nofancy:{user_id}'
+    return f"nofancy:{user_id}"
 
 
 def remember_token(token_hash: bytes, user_id, scopes) -> None:
@@ -59,7 +61,7 @@ def cached_token(token_hash: bytes) -> CachedToken | None:
     try:
         user_id, scopes = value
         return CachedToken(UUID(user_id), tuple(scopes))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 

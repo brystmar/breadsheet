@@ -1,13 +1,15 @@
-from backend.config import Config
 from pytest import mark
+
+from backend.config import Config
 
 
 @mark.skipif(not Config.DATABASE_URL, reason="DATABASE_URL not set")
 class TestDatabase:
     def test_round_trip(self):
         """Connects to Neon through the pooled URL with the app's engine settings, and generates a UUIDv7."""
-        from backend.database import ENGINE_OPTIONS, sqlalchemy_url
         from sqlalchemy import create_engine, text
+
+        from backend.database import ENGINE_OPTIONS, sqlalchemy_url
 
         engine = create_engine(sqlalchemy_url(Config.DATABASE_URL), **ENGINE_OPTIONS)
         try:

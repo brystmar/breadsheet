@@ -5,21 +5,21 @@ Revises: 0012
 Create Date: 2026-11-09 22:00:00.000000
 
 """
-from alembic import op
-import sqlalchemy as sa
 
+import sqlalchemy as sa
+from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = '0013'
-down_revision = '0012'
+revision = "0013"
+down_revision = "0012"
 branch_labels = None
 depends_on = None
 
 
 def upgrade():
     # Expand-only: a nullable column the running version never reads
-    op.add_column('connections', sa.Column('webhook_url', sa.Text(), nullable=True))
+    op.add_column("connections", sa.Column("webhook_url", sa.Text(), nullable=True))
 
 
 def downgrade():
-    op.drop_column('connections', 'webhook_url')
+    op.drop_column("connections", "webhook_url")

@@ -4,10 +4,12 @@ idle polls (breadsheet#33, `backend/poll_cache.py`). On App Engine it's the free
 in app.yaml); locally and in tests it's an in-process dict. Every call fails open: a cache outage
 returns None, which callers treat as "nothing cached".
 """
+
 import logging
-from backend.environment import ON_APP_ENGINE
 from threading import Lock
 from time import monotonic
+
+from backend.environment import ON_APP_ENGINE
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +62,7 @@ class MemcacheCache:
 
     def incr(self, key: str, ttl: int) -> int | None:
         from google.appengine.api import memcache
+
         try:
             # add() only sets the expiry when the key is new; incr() never touches it
             memcache.add(key, 0, time=ttl)
@@ -76,6 +79,7 @@ class MemcacheCache:
 
     def get(self, key: str):
         from google.appengine.api import memcache
+
         try:
             return memcache.get(key)
         except Exception as e:
@@ -84,6 +88,7 @@ class MemcacheCache:
 
     def set(self, key: str, value, ttl: int) -> bool:
         from google.appengine.api import memcache
+
         try:
             return bool(memcache.set(key, value, time=ttl))
         except Exception as e:
@@ -93,6 +98,7 @@ class MemcacheCache:
     def add(self, key: str, value, ttl: int) -> bool:
         """Set only if the key isn't there yet; True if this call set it."""
         from google.appengine.api import memcache
+
         try:
             return bool(memcache.add(key, value, time=ttl))
         except Exception as e:
@@ -101,6 +107,7 @@ class MemcacheCache:
 
     def delete(self, key: str):
         from google.appengine.api import memcache
+
         try:
             memcache.delete(key)
         except Exception as e:

@@ -13,18 +13,21 @@ and again before each send. The send connects to the address that was just check
 resolves to a moment later, so a host can't pass the check and then point somewhere private (DNS rebinding).
 Webhook URLs are secrets: never logged.
 """
+
 import ipaddress
 import logging
 import socket
 import ssl
+from http.client import HTTPException, HTTPSConnection
+from threading import Thread
+from urllib.parse import urlsplit
+
+from flask import current_app
+from sqlalchemy import select
+
 from backend.database import db
 from backend.devices import request_connection
 from backend.models import Connection
-from flask import current_app
-from http.client import HTTPException, HTTPSConnection
-from sqlalchemy import select
-from threading import Thread
-from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +50,7 @@ def vet(url) -> tuple[str | None, list[str]]:
         port = parts.port
     except ValueError:
         return "That isn't a valid URL.", []
-    if parts.scheme != 'https' or not parts.hostname:
+    if parts.scheme != "https" or not parts.hostname:
         return "Webhooks must be https URLs.", []
     if parts.username or parts.password:
         return "Webhook URLs can't contain a username or password.", []
@@ -55,9 +58,9 @@ def vet(url) -> tuple[str | None, list[str]]:
         return "Webhooks must use port 443.", []
     try:
         addresses = resolve(parts.hostname)
-    except (OSError, UnicodeError):
+    except OSError, UnicodeError:
         return "That host name doesn't resolve.", []
-    if not addresses or not all(ipaddress.ip_address(address.split('%')[0]).is_global for address in addresses):
+    if not addresses or not all(ipaddress.ip_address(address.split("%")[0]).is_global for address in addresses):
         return "Webhooks must be on the public internet.", []
     return None, addresses
 
@@ -87,10 +90,14 @@ def send(url: str, address: str) -> int | None:
     parts = urlsplit(url)
     connection = PinnedConnection(parts.hostname, address)
     try:
-        connection.request('POST', (parts.path or '/') + (f'?{parts.query}' if parts.query else ''), body=b'{}',
-                           headers={'Content-Type': 'application/json', 'User-Agent': 'breadsheet'})
+        connection.request(
+            "POST",
+            (parts.path or "/") + (f"?{parts.query}" if parts.query else ""),
+            body=b"{}",
+            headers={"Content-Type": "application/json", "User-Agent": "breadsheet"},
+        )
         return connection.getresponse().status
-    except (HTTPException, OSError, ValueError):
+    except HTTPException, OSError, ValueError:
         return None
     finally:
         connection.close()
@@ -98,7 +105,7 @@ def send(url: str, address: str) -> int | None:
 
 def run_in_background(work) -> None:
     """Run `work` without making the request wait (replaced in tests, which run it inline)."""
-    Thread(target=work, daemon=True, name='nudges').start()
+    Thread(target=work, daemon=True, name="nudges").start()
 
 
 def deliver(app, targets: list[tuple]) -> None:
@@ -133,9 +140,15 @@ def nudge_home_assistants(user_id) -> None:
     """
     try:
         caller = request_connection()
-        targets = [(connection.id, connection.webhook_url) for connection in db.session.scalars(select(Connection).where(
-            Connection.user_id == user_id, Connection.revoked_at.is_(None), Connection.webhook_url.is_not(None)))
-            if caller is None or connection.id != caller.id]
+        targets = [
+            (connection.id, connection.webhook_url)
+            for connection in db.session.scalars(
+                select(Connection).where(
+                    Connection.user_id == user_id, Connection.revoked_at.is_(None), Connection.webhook_url.is_not(None)
+                )
+            )
+            if caller is None or connection.id != caller.id
+        ]
         if targets:
             app = current_app._get_current_object()
             run_in_background(lambda: deliver(app, targets))

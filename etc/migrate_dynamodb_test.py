@@ -1,24 +1,36 @@
 """Unit tests for the DynamoDB migration's transforms. None of these touch DynamoDB or Postgres."""
+
 from datetime import datetime, timezone
 from decimal import Decimal
-from etc.migrate_dynamodb import MigrationError, comparable_recipes, parse_dynamodb_datetime, plain, \
-    to_recipe, to_replacement, uuid7_at
+
 from pytest import raises
+
+from etc.migrate_dynamodb import (
+    MigrationError,
+    comparable_recipes,
+    parse_dynamodb_datetime,
+    plain,
+    to_recipe,
+    to_replacement,
+    uuid7_at,
+)
 
 # Shaped like a production item after plain(): ISO strings, ints, every step with a note
 ITEM = {
-    "id":              "1560122081.000008",
-    "name":            "Country Sourdough: Pain de Campagne",
-    "author":          "Chad Robertson",
-    "source":          "Tartine Bread",
-    "difficulty":      "Iron Chef",
+    "id": "1560122081.000008",
+    "name": "Country Sourdough: Pain de Campagne",
+    "author": "Chad Robertson",
+    "source": "Tartine Bread",
+    "difficulty": "Iron Chef",
     "solve_for_start": False,
-    "length":          5400,
-    "date_added":      "2019-02-16T09:00:00.000000+0000",
-    "start_time":      "2019-02-16T10:30:00.500000+0000",
-    "last_modified":   "2026-11-03T18:00:00.000000+0000",
-    "steps":           [{"step_id": "a", "number": 1, "text": "Mix", "then_wait": 1800, "note": "warm water"},
-                        {"step_id": "b", "number": 2, "text": "Fold", "then_wait": 3600, "note": ""}]
+    "length": 5400,
+    "date_added": "2019-02-16T09:00:00.000000+0000",
+    "start_time": "2019-02-16T10:30:00.500000+0000",
+    "last_modified": "2026-11-03T18:00:00.000000+0000",
+    "steps": [
+        {"step_id": "a", "number": 1, "text": "Mix", "then_wait": 1800, "note": "warm water"},
+        {"step_id": "b", "number": 2, "text": "Fold", "then_wait": 3600, "note": ""},
+    ],
 }
 
 
@@ -44,17 +56,20 @@ class TestUuid7At:
 
 class TestHelpers:
     def test_parse_dynamodb_datetime(self):
-        assert parse_dynamodb_datetime("2020-09-20T17:57:01.855970+0000") == \
-               datetime(2020, 9, 20, 17, 57, 1, 855970, tzinfo=timezone.utc)
+        assert parse_dynamodb_datetime("2020-09-20T17:57:01.855970+0000") == datetime(
+            2020, 9, 20, 17, 57, 1, 855970, tzinfo=timezone.utc
+        )
 
     def test_plain(self):
-        assert plain({"a": Decimal("1800"), "b": [Decimal("1.5"), "x"], "c": True}) == \
-               {"a": 1800, "b": [1.5, "x"], "c": True}
+        assert plain({"a": Decimal("1800"), "b": [Decimal("1.5"), "x"], "c": True}) == {
+            "a": 1800,
+            "b": [1.5, "x"],
+            "c": True,
+        }
         assert isinstance(plain(Decimal("1800")), int)
 
     def test_comparable_recipes(self):
-        recipe = {"id": "x", "name": "n", "last_modified": 1.0,
-                  "steps": [{"step_id": "s", "number": 1, "text": "t"}]}
+        recipe = {"id": "x", "name": "n", "last_modified": 1.0, "steps": [{"step_id": "s", "number": 1, "text": "t"}]}
         assert comparable_recipes([recipe]) == [{"name": "n", "steps": [{"number": 1, "text": "t"}]}]
 
 
@@ -82,13 +97,15 @@ class TestToRecipe:
     def test_steps(self):
         steps = to_recipe(ITEM).steps
 
-        assert [(s.position, s.text, s.wait_min, s.wait_max) for s in steps] == \
-               [(1, "Mix", 1800, 1800), (2, "Fold", 3600, 3600)]
+        assert [(s.position, s.text, s.wait_min, s.wait_max) for s in steps] == [
+            (1, "Mix", 1800, 1800),
+            (2, "Fold", 3600, 3600),
+        ]
         assert steps[0].note == "warm water"
         assert steps[1].note is None
 
     def test_missing_last_modified_uses_date_added(self):
-        item = {k: v for k, v in ITEM.items() if k != 'last_modified'}
+        item = {k: v for k, v in ITEM.items() if k != "last_modified"}
         recipe = to_recipe(item)
         assert recipe.last_modified == recipe.date_added
 
@@ -97,13 +114,13 @@ class TestToRecipe:
         assert (recipe.author, recipe.source, recipe.url) == (None, None, None)
 
     def test_number_mismatch_stops(self):
-        steps = [{**ITEM['steps'][0], "number": 2}, {**ITEM['steps'][1], "number": 1}]
+        steps = [{**ITEM["steps"][0], "number": 2}, {**ITEM["steps"][1], "number": 1}]
         with raises(MigrationError, match="position 1 has number 2"):
             to_recipe({**ITEM, "steps": steps})
 
     def test_invalid_wait_stops(self):
         for then_wait in (-60, 1.5):
-            steps = [{**ITEM['steps'][0], "then_wait": then_wait}]
+            steps = [{**ITEM["steps"][0], "then_wait": then_wait}]
             with raises(MigrationError, match="invalid then_wait"):
                 to_recipe({**ITEM, "steps": steps})
 

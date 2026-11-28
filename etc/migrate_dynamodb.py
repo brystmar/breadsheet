@@ -19,6 +19,7 @@ Usage (from the repo root; pass the target's UNPOOLED URL, and never save produc
 AWS credentials come from the environment (.env locally). The target schema must already be at
 the latest Alembic revision (`flask db upgrade`), with empty tables.
 """
+
 from argparse import ArgumentParser
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -28,6 +29,9 @@ from sys import exit
 from urllib.request import Request, urlopen
 from uuid import UUID
 
+from sqlalchemy import func, select, text
+from sqlalchemy.engine import make_url
+
 from backend import create_app
 from backend.config import Config
 from backend.database import db, sqlalchemy_url
@@ -35,16 +39,14 @@ from backend.functions import replace_text
 from backend.models import Recipe, RecipeStep, Replacement
 from backend.recipe_routes import RecipeCollectionApi
 from backend.replacement_routes import ReplacementCollectionApi
-from sqlalchemy import func, select, text
-from sqlalchemy.engine import make_url
 
 # Production DynamoDB. Fixed here on purpose: local .env points at a copy in us-east-2.
-DYNAMODB_REGION = 'us-west-1'
-PRODUCTION_API_URL = 'https://breadsheet.wl.r.appspot.com'
-EXPORTS_DIR = path.join(path.dirname(path.dirname(path.abspath(__file__))), 'exports')
+DYNAMODB_REGION = "us-west-1"
+PRODUCTION_API_URL = "https://breadsheet.wl.r.appspot.com"
+EXPORTS_DIR = path.join(path.dirname(path.dirname(path.abspath(__file__))), "exports")
 
 # PynamoDB's UTCDateTimeAttribute format, e.g. 2019-02-16T09:00:00.000000+0000
-DYNAMODB_DATETIME_FORMAT = '%Y-%m-%dT%H:%M:%S.%f%z'
+DYNAMODB_DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%f%z"
 
 
 class MigrationError(Exception):
@@ -52,6 +54,7 @@ class MigrationError(Exception):
 
 
 ## Export ##
+
 
 def plain(value):
     """Converts boto3's Decimals to int (or float), recursively, so items are JSON-friendly."""
@@ -68,17 +71,17 @@ def export_dynamodb() -> dict:
     """Scans both production tables. Read-only."""
     import boto3
 
-    dynamodb = boto3.resource('dynamodb', region_name=DYNAMODB_REGION)
+    dynamodb = boto3.resource("dynamodb", region_name=DYNAMODB_REGION)
     export = {}
-    for key, table_name in (('recipes', 'Recipe'), ('replacements', 'Replacement')):
+    for key, table_name in (("recipes", "Recipe"), ("replacements", "Replacement")):
         table = dynamodb.Table(table_name)
         items, kwargs = [], {}
         while True:
             response = table.scan(**kwargs)
-            items += response['Items']
-            if 'LastEvaluatedKey' not in response:
+            items += response["Items"]
+            if "LastEvaluatedKey" not in response:
                 break
-            kwargs['ExclusiveStartKey'] = response['LastEvaluatedKey']
+            kwargs["ExclusiveStartKey"] = response["LastEvaluatedKey"]
         export[key] = plain(items)
 
     return export
@@ -88,12 +91,13 @@ def save_snapshot(export: dict) -> str:
     """Archives exactly what was exported, in the git-ignored exports/ folder."""
     makedirs(EXPORTS_DIR, exist_ok=True)
     filename = path.join(EXPORTS_DIR, f"dynamodb-{datetime.now(timezone.utc):%Y%m%dt%H%M%S}.json")
-    with open(filename, 'w') as file:
+    with open(filename, "w") as file:
         dump(export, file, indent=2, ensure_ascii=False)
     return filename
 
 
 ## Transform ##
+
 
 def uuid7_at(moment: datetime, offset_ms: int = 0) -> UUID:
     """
@@ -102,8 +106,13 @@ def uuid7_at(moment: datetime, offset_ms: int = 0) -> UUID:
     """
     unix_ms = int(moment.timestamp() * 1000) + offset_ms
     rand = int.from_bytes(urandom(10))  # 80 random bits: 12 for rand_a, 62 for rand_b
-    value = (unix_ms & 0xFFFF_FFFF_FFFF) << 80 | 0x7 << 76 | (rand >> 62 & 0xFFF) << 64 \
-        | 0b10 << 62 | rand & ((1 << 62) - 1)
+    value = (
+        (unix_ms & 0xFFFF_FFFF_FFFF) << 80
+        | 0x7 << 76
+        | (rand >> 62 & 0xFFF) << 64
+        | 0b10 << 62
+        | rand & ((1 << 62) - 1)
+    )
     return UUID(int=value)
 
 
@@ -121,56 +130,64 @@ def to_recipe(item: dict) -> Recipe:
     Converts one DynamoDB Recipe item. Steps keep their list order, which v1 returns as-is;
     a step whose number doesn't match its position stops the migration rather than guessing.
     """
-    date_added = parse_dynamodb_datetime(item['date_added'])
-    start_time = parse_dynamodb_datetime(item['start_time']) if item.get('start_time') else date_added
+    date_added = parse_dynamodb_datetime(item["date_added"])
+    start_time = parse_dynamodb_datetime(item["start_time"]) if item.get("start_time") else date_added
 
     # A few recipes predate last_modified; their date_added is the best available value
-    last_modified = parse_dynamodb_datetime(item['last_modified']) if item.get('last_modified') else date_added
+    last_modified = parse_dynamodb_datetime(item["last_modified"]) if item.get("last_modified") else date_added
 
     steps = []
-    for position, step in enumerate(item.get('steps') or [], start=1):
-        if step['number'] != position:
+    for position, step in enumerate(item.get("steps") or [], start=1):
+        if step["number"] != position:
             raise MigrationError(f"{item['name']}: step at position {position} has number {step['number']}")
 
-        then_wait = step.get('then_wait') or 0
+        then_wait = step.get("then_wait") or 0
         if not isinstance(then_wait, int) or then_wait < 0:
             raise MigrationError(f"{item['name']}: step {position} has invalid then_wait {then_wait!r}")
 
         # Dated to the recipe, plus the position in ms, so step ids sort in step order
-        steps.append(RecipeStep(id=uuid7_at(date_added, offset_ms=position),
-                                position=position,
-                                text=step['text'],
-                                note=blank_to_none(step.get('note')),
-                                then_wait=then_wait,
-                                wait_min=then_wait,
-                                wait_max=then_wait))
+        steps.append(
+            RecipeStep(
+                id=uuid7_at(date_added, offset_ms=position),
+                position=position,
+                text=step["text"],
+                note=blank_to_none(step.get("note")),
+                then_wait=then_wait,
+                wait_min=then_wait,
+                wait_max=then_wait,
+            )
+        )
 
-    return Recipe(id=uuid7_at(date_added),
-                  name=item['name'],
-                  author=blank_to_none(item.get('author')),
-                  source=blank_to_none(item.get('source')),
-                  url=blank_to_none(item.get('url')),
-                  difficulty=item.get('difficulty') or "Beginner",
-                  solve_for_start=item.get('solve_for_start', True),
-                  date_added=date_added,
-                  start_time=start_time,
-                  last_modified=last_modified,
-                  steps=steps)
+    return Recipe(
+        id=uuid7_at(date_added),
+        name=item["name"],
+        author=blank_to_none(item.get("author")),
+        source=blank_to_none(item.get("source")),
+        url=blank_to_none(item.get("url")),
+        difficulty=item.get("difficulty") or "Beginner",
+        solve_for_start=item.get("solve_for_start", True),
+        date_added=date_added,
+        start_time=start_time,
+        last_modified=last_modified,
+        steps=steps,
+    )
 
 
 def to_replacement(item: dict) -> Replacement:
     """Copied exactly; leading and trailing whitespace is part of the replacement."""
-    return Replacement(scope=item['scope'], old=item['old'], new=item['new'])
+    return Replacement(scope=item["scope"], old=item["old"], new=item["new"])
 
 
 ## Verify ##
 
+
 def fetch_json(url: str) -> dict:
     # certifi's CA bundle, since python.org builds of Python on macOS ship without root certificates
-    import certifi
     from ssl import create_default_context
 
-    request = Request(url, headers={'User-Agent': 'breadsheet-migration'})
+    import certifi
+
+    request = Request(url, headers={"User-Agent": "breadsheet-migration"})
     with urlopen(request, timeout=30, context=create_default_context(cafile=certifi.where())) as response:
         return loads(response.read())
 
@@ -182,8 +199,8 @@ def comparable_recipes(recipes: list) -> list:
     """
     output = []
     for recipe in recipes:
-        recipe = {k: v for k, v in recipe.items() if k not in ('id', 'last_modified')}
-        recipe['steps'] = [{k: v for k, v in step.items() if k != 'step_id'} for step in recipe['steps']]
+        recipe = {k: v for k, v in recipe.items() if k not in ("id", "last_modified")}
+        recipe["steps"] = [{k: v for k, v in step.items() if k != "step_id"} for step in recipe["steps"]]
         output.append(recipe)
     return output
 
@@ -191,8 +208,8 @@ def comparable_recipes(recipes: list) -> list:
 def convert_all_step_text(recipes: list, replacements: dict) -> list:
     """Runs convert-text's replace_text over every step, for each scope."""
     rep_list = [Replacement(**rep) for reps in replacements.values() for rep in reps]
-    texts = [step['text'] + "\n" + (step['note'] or "") for recipe in recipes for step in recipe['steps']]
-    return [replace_text(t, rep_list, scope) for scope in ('ingredients', 'directions') for t in texts]
+    texts = [step["text"] + "\n" + (step["note"] or "") for recipe in recipes for step in recipe["steps"]]
+    return [replace_text(t, rep_list, scope) for scope in ("ingredients", "directions") for t in texts]
 
 
 def first_difference(expected: list, actual: list) -> str:
@@ -211,14 +228,14 @@ def verify(export: dict, api_url: str) -> list:
 
     # Row counts
     counts = {
-        'recipes':      db.session.scalar(select(func.count()).select_from(Recipe)),
-        'recipe_steps': db.session.scalar(select(func.count()).select_from(RecipeStep)),
-        'replacements': db.session.scalar(select(func.count()).select_from(Replacement))
+        "recipes": db.session.scalar(select(func.count()).select_from(Recipe)),
+        "recipe_steps": db.session.scalar(select(func.count()).select_from(RecipeStep)),
+        "replacements": db.session.scalar(select(func.count()).select_from(Replacement)),
     }
     expected_counts = {
-        'recipes':      len(export['recipes']),
-        'recipe_steps': sum(len(r.get('steps') or []) for r in export['recipes']),
-        'replacements': len(export['replacements'])
+        "recipes": len(export["recipes"]),
+        "recipe_steps": sum(len(r.get("steps") or []) for r in export["recipes"]),
+        "replacements": len(export["replacements"]),
     }
     print(f"Row counts: {counts}")
     if counts != expected_counts:
@@ -226,7 +243,7 @@ def verify(export: dict, api_url: str) -> list:
 
     # The v1 responses from the new code, served from this session
     new_recipes, status = RecipeCollectionApi().get()
-    new_replacements, rep_status = ReplacementCollectionApi().get('all')
+    new_replacements, rep_status = ReplacementCollectionApi().get("all")
     if status != 200 or rep_status != 200:
         failures.append(f"New v1 endpoints returned {status} and {rep_status}")
         return failures
@@ -234,12 +251,14 @@ def verify(export: dict, api_url: str) -> list:
     # The same responses from production (DynamoDB)
     old_recipes = fetch_json(f"{api_url}/api/v1/recipes")
     old_replacements = fetch_json(f"{api_url}/api/v1/replacements/all")
-    if len(old_recipes['data']) != len(export['recipes']):
-        failures.append(f"Production API has {len(old_recipes['data'])} recipes but the export has "
-                        f"{len(export['recipes'])}; did the data change mid-run?")
+    if len(old_recipes["data"]) != len(export["recipes"]):
+        failures.append(
+            f"Production API has {len(old_recipes['data'])} recipes but the export has "
+            f"{len(export['recipes'])}; did the data change mid-run?"
+        )
 
     # Recipes: everything but ids and last_modified, in homepage order
-    old_list, new_list = comparable_recipes(old_recipes['data']), comparable_recipes(new_recipes['data'])
+    old_list, new_list = comparable_recipes(old_recipes["data"]), comparable_recipes(new_recipes["data"])
     if old_list == new_list:
         print(f"Recipes: {len(new_list)} match production, in the same order")
     else:
@@ -247,14 +266,16 @@ def verify(export: dict, api_url: str) -> list:
 
     # Replacements: the entire response, including order and whitespace
     if old_replacements == new_replacements:
-        print(f"Replacements: identical to production "
-              f"({', '.join(f'{len(v)} {k}' for k, v in new_replacements['data'].items())})")
+        print(
+            f"Replacements: identical to production "
+            f"({', '.join(f'{len(v)} {k}' for k, v in new_replacements['data'].items())})"
+        )
     else:
         failures.append("Replacements differ from production")
 
     # Convert-text: identical output over every step's text and note
-    old_converted = convert_all_step_text(old_recipes['data'], old_replacements['data'])
-    new_converted = convert_all_step_text(new_recipes['data'], new_replacements['data'])
+    old_converted = convert_all_step_text(old_recipes["data"], old_replacements["data"])
+    new_converted = convert_all_step_text(new_recipes["data"], new_replacements["data"])
     if old_converted == new_converted:
         print(f"Convert-text: identical output for {len(new_converted)} conversions")
     else:
@@ -265,11 +286,12 @@ def verify(export: dict, api_url: str) -> list:
 
 ## Load ##
 
+
 def check_target(app):
     """The schema must be at the latest migration, with every table empty."""
     from alembic.script import ScriptDirectory
 
-    head = ScriptDirectory.from_config(app.extensions['migrate'].migrate.get_config()).get_current_head()
+    head = ScriptDirectory.from_config(app.extensions["migrate"].migrate.get_config()).get_current_head()
     current = db.session.scalar(text("SELECT version_num FROM alembic_version"))
     if current != head:
         raise MigrationError(f"Target schema is at {current}, not {head}; run `flask db upgrade` first")
@@ -282,18 +304,18 @@ def check_target(app):
 def print_id_mapping(export: dict, recipes: list):
     """Legacy ids aren't stored (per the spec); this is the only record, for curating defaults."""
     print("\nRecipe ids, in homepage order (legacy -> new):")
-    pairs = sorted(zip(export['recipes'], recipes), key=lambda pair: pair[1].date_added)
+    pairs = sorted(zip(export["recipes"], recipes), key=lambda pair: pair[1].date_added)
     for item, recipe in pairs:
         print(f"  {item['id']:40} -> {recipe.id}  {recipe.name}")
 
 
 def main() -> int:
     parser = ArgumentParser(description="Migrate DynamoDB recipes and replacements to Postgres.")
-    parser.add_argument('--database-url', required=True, help="Target Postgres; use the unpooled URL")
-    parser.add_argument('--api-url', default=PRODUCTION_API_URL, help="v1 API running on DynamoDB")
+    parser.add_argument("--database-url", required=True, help="Target Postgres; use the unpooled URL")
+    parser.add_argument("--api-url", default=PRODUCTION_API_URL, help="v1 API running on DynamoDB")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--commit', action='store_true', help="Commit the load if verification passes")
-    mode.add_argument('--verify-only', action='store_true', help="Verify an already-loaded database")
+    mode.add_argument("--commit", action="store_true", help="Commit the load if verification passes")
+    mode.add_argument("--verify-only", action="store_true", help="Verify an already-loaded database")
     args = parser.parse_args()
 
     target_url = sqlalchemy_url(args.database_url)
@@ -318,9 +340,9 @@ def main() -> int:
                 check_target(app)
                 print(f"Snapshot saved to {save_snapshot(export)}")
 
-                recipes = [to_recipe(item) for item in export['recipes']]
+                recipes = [to_recipe(item) for item in export["recipes"]]
                 db.session.add_all(recipes)
-                db.session.add_all(to_replacement(item) for item in export['replacements'])
+                db.session.add_all(to_replacement(item) for item in export["replacements"])
                 db.session.flush()
                 print("Loaded (not yet committed); verifying...\n")
 
@@ -337,8 +359,10 @@ def main() -> int:
 
             if not args.commit:
                 db.session.rollback()
-                print("\nVerification passed." + ("" if args.verify_only else
-                                                   " Dry run: rolled back. Re-run with --commit to write."))
+                print(
+                    "\nVerification passed."
+                    + ("" if args.verify_only else " Dry run: rolled back. Re-run with --commit to write.")
+                )
                 return 0
 
             confirmation = input(f"\nVerification passed. Type the target host ({target.host}) to commit: ")
@@ -356,5 +380,5 @@ def main() -> int:
         return 1
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     exit(main())

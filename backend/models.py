@@ -1,13 +1,16 @@
 """SQLAlchemy models: recipes, recipe_steps, and replacements (M1); users, recipe scopes, detail, categories, bakes (M2)."""
-from backend.database import db
+
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, LargeBinary, Text, UniqueConstraint, Uuid, func
-from sqlalchemy import false as sql_false, text as sql_text  # aliased: RecipeStep has a `text` column
-from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import Mapped, mapped_column, relationship
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, LargeBinary, Text, UniqueConstraint, Uuid, func
+from sqlalchemy import false as sql_false  # aliased: RecipeStep has a `text` column
+from sqlalchemy import text as sql_text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.database import db
 
 # Scheduling assumes this much hands-on time when a step's active_seconds is unknown (spec: unknown is not zero)
 UNKNOWN_HANDS_ON_SECONDS = 10 * 60
@@ -61,15 +64,16 @@ class UuidPrimaryKey:
     Assigned when the object is created, so it's known before the first flush; the server
     default covers rows inserted with raw SQL.
     """
+
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid7, server_default=sql_text("uuidv7()"))
 
     def __init__(self, **kwargs):
-        kwargs.setdefault('id', uuid7())
+        kwargs.setdefault("id", uuid7())
         super().__init__(**kwargs)
 
 
 class Recipe(UuidPrimaryKey, db.Model):
-    __tablename__ = 'recipes'
+    __tablename__ = "recipes"
 
     __table_args__ = (
         # Personal recipes (with an owner) have a public suffix; defaults never do
@@ -89,7 +93,8 @@ class Recipe(UuidPrimaryKey, db.Model):
     ## Scope (breadsheet#29) ##
     # The user who owns this personal recipe, or None for a default (admin-owned, read-only for users)
     owner_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("users.id", ondelete="RESTRICT", name="fk_recipes_owner_id_users"), index=True)
+        ForeignKey("users.id", ondelete="RESTRICT", name="fk_recipes_owner_id_users"), index=True
+    )
     owner: Mapped["User | None"] = relationship(lazy="selectin")
 
     # User-facing URLs: /recipes/<slug> for defaults, /recipes/<slug>-<public_suffix> for personal recipes.
@@ -100,7 +105,8 @@ class Recipe(UuidPrimaryKey, db.Model):
 
     # Where a copy came from; no live link, and cleared if the source is deleted
     source_recipe_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("recipes.id", ondelete="SET NULL", name="fk_recipes_source_recipe_id_recipes"))
+        ForeignKey("recipes.id", ondelete="SET NULL", name="fk_recipes_source_recipe_id_recipes")
+    )
 
     # When the owner published this recipe to the community library (breadsheet#58), or None.
     #   Republishing keeps the original time; unpublishing clears it.
@@ -138,24 +144,27 @@ class Recipe(UuidPrimaryKey, db.Model):
 
     ## Datetime attributes ##
     # Stored as UTC; date_added also sets the order of the v1 recipe list
-    date_added: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now,
-                                                 server_default=func.now())
-    start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now,
-                                                 server_default=func.now())
-    last_modified: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now,
-                                                    server_default=func.now())
+    date_added: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
+    start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
+    last_modified: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
 
     # Ordered list of steps
-    steps: Mapped[list["RecipeStep"]] = relationship(back_populates="recipe",
-                                                     order_by="RecipeStep.position",
-                                                     cascade="all, delete-orphan",
-                                                     passive_deletes=True,
-                                                     lazy="selectin")
+    steps: Mapped[list["RecipeStep"]] = relationship(
+        back_populates="recipe",
+        order_by="RecipeStep.position",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+    )
 
     # Prep recipes, any one of which gets you ready to start this one, in order (breadsheet#59)
     prerequisite_links: Mapped[list["RecipePrerequisite"]] = relationship(
-        foreign_keys="RecipePrerequisite.recipe_id", order_by="RecipePrerequisite.position",
-        cascade="all, delete-orphan", passive_deletes=True, lazy="selectin")
+        foreign_keys="RecipePrerequisite.recipe_id",
+        order_by="RecipePrerequisite.position",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+    )
 
     def visible_to(self, viewer) -> bool:
         """Drafts are visible only to their owner; everything else opens for anyone with the id or link."""
@@ -181,16 +190,17 @@ class Recipe(UuidPrimaryKey, db.Model):
         The id and last_modified are managed by the server, so they're ignored.
         """
         now = utc_now()
-        self.name = data['name']
-        self.author = data.get('author')
-        self.source = data.get('source')
-        self.url = data.get('url')
-        self.difficulty = data.get('difficulty') or "Beginner"
-        self.solve_for_start = bool(data.get('solve_for_start', True))
-        self.date_added = parse_v1_datetime(data.get('date_added'), fallback=now)
-        self.start_time = parse_v1_datetime(data.get('start_time'),
-                                            fallback=self.date_added if 'start_time' in data else now)
-        self.set_steps_from_v1(data.get('steps'))
+        self.name = data["name"]
+        self.author = data.get("author")
+        self.source = data.get("source")
+        self.url = data.get("url")
+        self.difficulty = data.get("difficulty") or "Beginner"
+        self.solve_for_start = bool(data.get("solve_for_start", True))
+        self.date_added = parse_v1_datetime(data.get("date_added"), fallback=now)
+        self.start_time = parse_v1_datetime(
+            data.get("start_time"), fallback=self.date_added if "start_time" in data else now
+        )
+        self.set_steps_from_v1(data.get("steps"))
 
     def set_steps_from_v1(self, steps_data: list | None):
         """
@@ -201,11 +211,11 @@ class Recipe(UuidPrimaryKey, db.Model):
         new_steps = []
 
         for position, step_data in enumerate(steps_data or [], start=1):
-            step = existing.pop(str(step_data.get('step_id')), None) or RecipeStep()
+            step = existing.pop(str(step_data.get("step_id")), None) or RecipeStep()
             step.position = position
-            step.text = step_data['text']
-            step.note = step_data.get('note')
-            step.then_wait = step.wait_min = step.wait_max = int(step_data.get('then_wait') or 0)
+            step.text = step_data["text"]
+            step.note = step_data.get("note")
+            step.then_wait = step.wait_min = step.wait_max = int(step_data.get("then_wait") or 0)
             new_steps.append(step)
 
         self.steps = new_steps
@@ -220,24 +230,24 @@ class Recipe(UuidPrimaryKey, db.Model):
         last_modified = self.last_modified.astimezone(timezone.utc)
 
         output = {
-            "id":              str(self.id),
-            "name":            self.name,
-            "author":          self.author or None,
-            "source":          self.source or None,
-            "url":             self.url or None,
-            "difficulty":      self.difficulty,
+            "id": str(self.id),
+            "name": self.name,
+            "author": self.author or None,
+            "source": self.source or None,
+            "url": self.url or None,
+            "difficulty": self.difficulty,
             "solve_for_start": self.solve_for_start,
-            "length":          self.length,
-            "date_added":      date_added.timestamp() * 1000,  # JS timestamps are in ms
-            "start_time":      start_time.timestamp() * 1000,
-            "last_modified":   last_modified.timestamp() * 1000,
-            "steps":           [step.to_dict() for step in self.steps]
+            "length": self.length,
+            "date_added": date_added.timestamp() * 1000,  # JS timestamps are in ms
+            "start_time": start_time.timestamp() * 1000,
+            "last_modified": last_modified.timestamp() * 1000,
+            "steps": [step.to_dict() for step in self.steps],
         }
 
         if not dates_as_epoch:
-            output['date_added'] = date_added.isoformat()
-            output['start_time'] = start_time.isoformat()
-            output['last_modified'] = last_modified.isoformat()
+            output["date_added"] = date_added.isoformat()
+            output["start_time"] = start_time.isoformat()
+            output["last_modified"] = last_modified.isoformat()
 
         return output
 
@@ -249,51 +259,55 @@ class Recipe(UuidPrimaryKey, db.Model):
     @property
     def path(self) -> str:
         """The user-facing URL path: /recipes/<slug>, or /recipes/<slug>-<suffix> for a personal recipe."""
-        return f'/recipes/{self.slug}' if self.is_default else f'/recipes/{self.slug}-{self.public_suffix}'
+        return f"/recipes/{self.slug}" if self.is_default else f"/recipes/{self.slug}-{self.public_suffix}"
 
     def to_v2_summary(self, viewer=None) -> dict:
         """A recipe as it appears in v2 lists: everything but the steps. `viewer` is the signed-in User, if any."""
         return {
-            "id":               str(self.id),
-            "slug":             self.slug,
-            "path":             self.path,
-            "scope":            "default" if self.is_default else "personal",
-            "owner":            self.owner.username if self.owner else None,
-            "is_mine":          viewer is not None and self.owner_id == viewer.id,
+            "id": str(self.id),
+            "slug": self.slug,
+            "path": self.path,
+            "scope": "default" if self.is_default else "personal",
+            "owner": self.owner.username if self.owner else None,
+            "is_mine": viewer is not None and self.owner_id == viewer.id,
             "source_recipe_id": str(self.source_recipe_id) if self.source_recipe_id else None,
-            "published_at":     self.published_at.astimezone(timezone.utc).isoformat() if self.published_at else None,
-            "detail_level":     self.detail_level,
-            "is_draft":         self.is_draft,
-            "category":         self.category,
+            "published_at": self.published_at.astimezone(timezone.utc).isoformat() if self.published_at else None,
+            "detail_level": self.detail_level,
+            "is_draft": self.is_draft,
+            "category": self.category,
             "prerequisite_ids": [str(recipe.id) for recipe in self.prerequisites_for(viewer)],
-            "archived_at":      self.archived_at.astimezone(timezone.utc).isoformat() if self.archived_at else None,
-            "name":             self.name,
-            "author":           self.author or None,
-            "source":           self.source or None,
-            "url":              self.url or None,
-            "difficulty":       self.difficulty,
-            "length_seconds":   self.length,
+            "archived_at": self.archived_at.astimezone(timezone.utc).isoformat() if self.archived_at else None,
+            "name": self.name,
+            "author": self.author or None,
+            "source": self.source or None,
+            "url": self.url or None,
+            "difficulty": self.difficulty,
+            "length_seconds": self.length,
             "length_max_seconds": self.length_max,
-            "step_count":       len(self.steps),
-            "created_at":       self.date_added.astimezone(timezone.utc).isoformat(),
-            "updated_at":       self.last_modified.astimezone(timezone.utc).isoformat()
+            "step_count": len(self.steps),
+            "created_at": self.date_added.astimezone(timezone.utc).isoformat(),
+            "updated_at": self.last_modified.astimezone(timezone.utc).isoformat(),
         }
 
     def to_v2_dict(self, viewer=None) -> dict:
         """One recipe in v2, with its steps. Leaves out v1's plan-view state (solve_for_start, start_time)."""
-        return {**self.to_v2_summary(viewer),
-                "prerequisites": [{"id": str(recipe.id), "name": recipe.name, "path": recipe.path,
-                                   "category": recipe.category} for recipe in self.prerequisites_for(viewer)],
-                "steps": [step.to_v2_dict() for step in self.steps]}
+        return {
+            **self.to_v2_summary(viewer),
+            "prerequisites": [
+                {"id": str(recipe.id), "name": recipe.name, "path": recipe.path, "category": recipe.category}
+                for recipe in self.prerequisites_for(viewer)
+            ],
+            "steps": [step.to_v2_dict() for step in self.steps],
+        }
 
     def __repr__(self) -> str:
-        return f'<Recipe | id: {self.id}, name: {self.name}, length: {self.length}, ' \
-               f'steps: {len(self.steps)}>'
+        return f"<Recipe | id: {self.id}, name: {self.name}, length: {self.length}, steps: {len(self.steps)}>"
 
 
 class RecipeStep(UuidPrimaryKey, db.Model):
     """Individual step within a Recipe, exposed to v1 clients as a `Step`."""
-    __tablename__ = 'recipe_steps'
+
+    __tablename__ = "recipe_steps"
     __table_args__ = (
         CheckConstraint("wait_min >= 0 AND wait_min <= wait_max", name="wait_range_valid"),
         CheckConstraint("then_wait >= 0", name="then_wait_valid"),
@@ -352,30 +366,30 @@ class RecipeStep(UuidPrimaryKey, db.Model):
 
     def to_v2_dict(self) -> dict:
         return {
-            "id":             str(self.id),
-            "position":       self.position,
-            "text":           self.text,
-            "note":           self.note or None,
-            "then_wait":      self.then_wait,
-            "wait_min":       self.wait_min,
-            "wait_max":       self.wait_max,
-            "default_wait":   self.default_wait,
+            "id": str(self.id),
+            "position": self.position,
+            "text": self.text,
+            "note": self.note or None,
+            "then_wait": self.then_wait,
+            "wait_min": self.wait_min,
+            "wait_max": self.wait_max,
+            "default_wait": self.default_wait,
             "active_seconds": self.active_seconds,
             "needs_presence": self.needs_presence,
-            "warnings":       self.warnings
+            "warnings": self.warnings,
         }
 
     def to_dict(self) -> dict:
         return {
-            "step_id":   str(self.id),
-            "number":    self.position,
-            "text":      self.text,
+            "step_id": str(self.id),
+            "number": self.position,
+            "text": self.text,
             "then_wait": self.default_wait,
-            "note":      self.note or None
+            "note": self.note or None,
         }
 
     def __repr__(self) -> str:
-        return f'<Step #{self.position}, id: {self.id}, then_wait: {self.default_wait}>'
+        return f"<Step #{self.position}, id: {self.id}, then_wait: {self.default_wait}>"
 
 
 class RecipePrerequisite(db.Model):
@@ -385,14 +399,14 @@ class RecipePrerequisite(db.Model):
     bake starts, never enforced. Every prerequisite is a prep recipe and prep recipes have none of their own
     (the API checks both), so there are no chains or cycles. Deleting either recipe removes the link.
     """
-    __tablename__ = 'recipe_prerequisites'
-    __table_args__ = (
-        CheckConstraint("recipe_id <> prerequisite_recipe_id", name="prerequisite_not_self"),
-    )
+
+    __tablename__ = "recipe_prerequisites"
+    __table_args__ = (CheckConstraint("recipe_id <> prerequisite_recipe_id", name="prerequisite_not_self"),)
 
     recipe_id: Mapped[UUID] = mapped_column(ForeignKey("recipes.id", ondelete="CASCADE"), primary_key=True)
-    prerequisite_recipe_id: Mapped[UUID] = mapped_column(ForeignKey("recipes.id", ondelete="CASCADE"),
-                                                         primary_key=True, index=True)
+    prerequisite_recipe_id: Mapped[UUID] = mapped_column(
+        ForeignKey("recipes.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
     position: Mapped[int]
 
     prerequisite: Mapped[Recipe] = relationship(foreign_keys=[prerequisite_recipe_id], lazy="selectin")
@@ -400,7 +414,8 @@ class RecipePrerequisite(db.Model):
 
 class Replacement(UuidPrimaryKey, db.Model):
     """Find-and-replace text used by convert-text to format recipes for Paprika."""
-    __tablename__ = 'replacements'
+
+    __tablename__ = "replacements"
     __table_args__ = (UniqueConstraint("scope", "old"),)
 
     scope: Mapped[str] = mapped_column(Text)
@@ -411,14 +426,10 @@ class Replacement(UuidPrimaryKey, db.Model):
     new: Mapped[str] = mapped_column(Text)
 
     def to_dict(self) -> dict:
-        return {
-            "scope": self.scope,
-            "old":   self.old,
-            "new":   self.new
-        }
+        return {"scope": self.scope, "old": self.old, "new": self.new}
 
     def __repr__(self) -> str:
-        return f'<Replacement Text | scope: {self.scope}, old: {self.old}, new: {self.new}>'
+        return f"<Replacement Text | scope: {self.scope}, old: {self.old}, new: {self.new}>"
 
 
 class User(UuidPrimaryKey, db.Model):
@@ -426,7 +437,8 @@ class User(UuidPrimaryKey, db.Model):
     A breadsheet user: a display username plus a secret key. Whoever holds the key is the user.
     Only the key's SHA-256 is stored (see backend/identity.py); the key itself is shown once at signup.
     """
-    __tablename__ = 'users'
+
+    __tablename__ = "users"
 
     # Display handle, kept as typed; unique case-insensitively (see the index below)
     username: Mapped[str] = mapped_column(Text)
@@ -434,36 +446,34 @@ class User(UuidPrimaryKey, db.Model):
     # SHA-256 of the user's key; sign-in looks users up by this
     key_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now,
-                                                 server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
 
     # Refreshed at most daily while the user is active; groundwork for abandoned-username reclamation
-    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now,
-                                                   server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
 
     # Set only by `flask --app main admins grant` (breadsheet#86); never through the API
     is_admin: Mapped[bool] = mapped_column(default=False, server_default=sql_false())
 
     def to_dict(self) -> dict:
         return {
-            "id":         str(self.id),
-            "username":   self.username,
+            "id": str(self.id),
+            "username": self.username,
             "created_at": self.created_at.astimezone(timezone.utc).isoformat(),
-            "is_admin":   bool(self.is_admin)
+            "is_admin": bool(self.is_admin),
         }
 
     def __repr__(self) -> str:
-        return f'<User | id: {self.id}, username: {self.username}>'
+        return f"<User | id: {self.id}, username: {self.username}>"
 
 
 # Usernames are unique regardless of case ("Thomas" and "thomas" can't both exist)
 # Unique ignoring case, with `-` and `_` treated as the same (breadsheet#83); see normalized_username()
-Index('uq_users_username_normalized', func.replace(func.lower(User.username), '-', '_'), unique=True)
+Index("uq_users_username_normalized", func.replace(func.lower(User.username), "-", "_"), unique=True)
 
 
 def normalized_username(username: str) -> str:
     """How usernames are compared: lowercase, with `-` as `_`, so bread-head and Bread_Head are the same name."""
-    return username.lower().replace('-', '_')
+    return username.lower().replace("-", "_")
 
 
 class Bake(UuidPrimaryKey, db.Model):
@@ -474,7 +484,8 @@ class Bake(UuidPrimaryKey, db.Model):
     projected end. `outcome` records which: finished, canceled, or expired. Expiry is computed on read
     (refresh_status) and written back lazily; no scheduled job.
     """
-    __tablename__ = 'bakes'
+
+    __tablename__ = "bakes"
     __table_args__ = (
         CheckConstraint("anchor_type IN ('start', 'finish')", name="anchor_type_valid"),
         CheckConstraint("alert_mode IN ('simple', 'fancy')", name="alert_mode_valid"),
@@ -494,7 +505,8 @@ class Bake(UuidPrimaryKey, db.Model):
 
     # Null once the recipe is deleted; the bake keeps running from its snapshot
     recipe_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("recipes.id", ondelete="SET NULL", name="fk_bakes_recipe_id_recipes"), index=True)
+        ForeignKey("recipes.id", ondelete="SET NULL", name="fk_bakes_recipe_id_recipes"), index=True
+    )
     recipe: Mapped[Recipe | None] = relationship(lazy="selectin")
     name_snapshot: Mapped[str] = mapped_column(Text)
 
@@ -515,17 +527,21 @@ class Bake(UuidPrimaryKey, db.Model):
     # How a completed bake ended: finished (every step done), canceled by the owner, or expired
     outcome: Mapped[str | None] = mapped_column(Text)
 
-    steps: Mapped[list["BakeStep"]] = relationship(back_populates="bake", order_by="BakeStep.position",
-                                                   cascade="all, delete-orphan", passive_deletes=True,
-                                                   lazy="selectin")
+    steps: Mapped[list["BakeStep"]] = relationship(
+        back_populates="bake",
+        order_by="BakeStep.position",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+    )
 
     @property
     def path(self) -> str:
-        return f'/bakes/{self.public_suffix}'
+        return f"/bakes/{self.public_suffix}"
 
     @property
     def is_active(self) -> bool:
-        return self.status != 'completed'
+        return self.status != "completed"
 
     def project(self):
         """
@@ -534,7 +550,7 @@ class Bake(UuidPrimaryKey, db.Model):
         time, if it isn't checked off) plus that step's chosen wait. Skipped steps have no time.
         """
         scheduled = [step for step in self.steps if not step.skipped]
-        if self.anchor_type == 'start':
+        if self.anchor_type == "start":
             time = self.anchor_time
         else:
             time = self.anchor_time - timedelta(seconds=sum(step.wait_chosen for step in scheduled))
@@ -548,7 +564,7 @@ class Bake(UuidPrimaryKey, db.Model):
         self.projected_end = time
 
     def end(self, outcome: str, at: datetime):
-        self.status, self.outcome, self.completed_at = 'completed', outcome, at
+        self.status, self.outcome, self.completed_at = "completed", outcome, at
 
     def refresh_status(self, now: datetime) -> bool:
         """
@@ -556,17 +572,18 @@ class Bake(UuidPrimaryKey, db.Model):
         through); finished once every step is done or skipped; expired an hour after the projected end.
         Skipping a step mid-bake doesn't start a bake on its own. True if it changed.
         """
-        if self.status == 'completed':
+        if self.status == "completed":
             return False
         if all(step.is_done for step in self.steps):
             # Finished at the last check-off or mid-bake skip
             moments = [moment for step in self.steps for moment in (step.completed_at, step.skipped_at) if moment]
-            self.end('finished', max(moments) if moments else now)
+            self.end("finished", max(moments) if moments else now)
         elif self.projected_end + BAKE_GRACE <= now:
-            self.end('expired', self.projected_end + BAKE_GRACE)
-        elif self.status == 'not_started' and any(step.completed_at or (step.skipped and not step.skipped_at)
-                                                  for step in self.steps):
-            self.status = 'in_progress'
+            self.end("expired", self.projected_end + BAKE_GRACE)
+        elif self.status == "not_started" and any(
+            step.completed_at or (step.skipped and not step.skipped_at) for step in self.steps
+        ):
+            self.status = "in_progress"
         else:
             return False
         return True
@@ -575,34 +592,35 @@ class Bake(UuidPrimaryKey, db.Model):
         recipe = self.recipe
         zone = self.time_zone
         return {
-            "id":             str(self.id),
-            "suffix":         self.public_suffix,
-            "path":           self.path,
-            "name":           self.name_snapshot,
-            "recipe_id":      str(self.recipe_id) if self.recipe_id else None,
-            "recipe_path":    recipe.path if recipe is not None and not recipe.is_draft else None,
+            "id": str(self.id),
+            "suffix": self.public_suffix,
+            "path": self.path,
+            "name": self.name_snapshot,
+            "recipe_id": str(self.recipe_id) if self.recipe_id else None,
+            "recipe_path": recipe.path if recipe is not None and not recipe.is_draft else None,
             "recipe_deleted": self.recipe_id is None,
-            "anchor_type":    self.anchor_type,
-            "anchor_time":    iso(self.anchor_time),
-            "time_zone":      zone,
-            "alert_mode":     self.alert_mode,
-            "status":         self.status,
-            "outcome":        self.outcome,
-            "created_via":    self.created_via,
-            "started_at":     iso(self.started_at),
-            "completed_at":   iso(self.completed_at),
-            "projected_end":  iso(self.projected_end),
+            "anchor_type": self.anchor_type,
+            "anchor_time": iso(self.anchor_time),
+            "time_zone": zone,
+            "alert_mode": self.alert_mode,
+            "status": self.status,
+            "outcome": self.outcome,
+            "created_via": self.created_via,
+            "started_at": iso(self.started_at),
+            "completed_at": iso(self.completed_at),
+            "projected_end": iso(self.projected_end),
             "projected_end_local": iso(self.projected_end, zone),
-            "steps":          [step.to_v2_dict(zone) for step in self.steps]
+            "steps": [step.to_v2_dict(zone) for step in self.steps],
         }
 
     def __repr__(self) -> str:
-        return f'<Bake | id: {self.id}, recipe: {self.name_snapshot}, status: {self.status}>'
+        return f"<Bake | id: {self.id}, recipe: {self.name_snapshot}, status: {self.status}>"
 
 
 class BakeStep(UuidPrimaryKey, db.Model):
     """One step of a bake: a snapshot of the recipe step at start, plus its schedule and check-off."""
-    __tablename__ = 'bake_steps'
+
+    __tablename__ = "bake_steps"
     __table_args__ = (
         UniqueConstraint("bake_id", "position", name="uq_bake_steps_bake_id_position"),
         CheckConstraint("wait_chosen >= 0", name="wait_chosen_valid"),
@@ -639,23 +657,23 @@ class BakeStep(UuidPrimaryKey, db.Model):
     def to_v2_dict(self, zone: str) -> dict:
         seconds, estimated, presence = hands_on(self.active_seconds, self.needs_presence)
         return {
-            "position":           self.position,
-            "text":               self.text_snapshot,
-            "note":               self.note_snapshot,
-            "wait_min":           self.wait_min,
-            "wait_max":           self.wait_max,
-            "wait_chosen":        self.wait_chosen,
+            "position": self.position,
+            "text": self.text_snapshot,
+            "note": self.note_snapshot,
+            "wait_min": self.wait_min,
+            "wait_max": self.wait_max,
+            "wait_chosen": self.wait_chosen,
             "wait_outside_range": not self.wait_min <= self.wait_chosen <= self.wait_max,
-            "active_seconds":     self.active_seconds,
-            "needs_presence":     self.needs_presence,
-            "hands_on":           {"seconds": seconds, "estimated": estimated, "needs_presence": presence},
-            "skipped":            self.skipped,
-            "skipped_at":         iso(self.skipped_at),
-            "skipped_at_local":   iso(self.skipped_at, zone),
-            "scheduled_at":       iso(self.scheduled_at),
+            "active_seconds": self.active_seconds,
+            "needs_presence": self.needs_presence,
+            "hands_on": {"seconds": seconds, "estimated": estimated, "needs_presence": presence},
+            "skipped": self.skipped,
+            "skipped_at": iso(self.skipped_at),
+            "skipped_at_local": iso(self.skipped_at, zone),
+            "scheduled_at": iso(self.scheduled_at),
             "scheduled_at_local": iso(self.scheduled_at, zone),
-            "completed_at":       iso(self.completed_at),
-            "completed_at_local": iso(self.completed_at, zone)
+            "completed_at": iso(self.completed_at),
+            "completed_at_local": iso(self.completed_at, zone),
         }
 
 
@@ -666,26 +684,27 @@ class Event(UuidPrimaryKey, db.Model):
     events outlive deleted recipes and bakes; deleting a user clears `user_id`. `value` is a number some
     types carry, such as how many seconds late a check-off was.
     """
-    __tablename__ = 'events'
+
+    __tablename__ = "events"
     __table_args__ = (
         CheckConstraint("client IN ('web', 'ha', 'agent')", name="event_client_valid"),
-        Index('ix_events_type_occurred_at', 'type', 'occurred_at'),
+        Index("ix_events_type_occurred_at", "type", "occurred_at"),
     )
 
     type: Mapped[str] = mapped_column(Text)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
-    user_id: Mapped[UUID | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'), index=True)
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     # Lets an event be recorded alongside a brand-new user (signup) and saved after it
     user: Mapped[User | None] = relationship()
     recipe_id: Mapped[UUID | None] = mapped_column(Uuid)
     bake_id: Mapped[UUID | None] = mapped_column(Uuid)
     value: Mapped[int | None] = mapped_column()
-    client: Mapped[str] = mapped_column(Text, default='web', server_default='web')
+    client: Mapped[str] = mapped_column(Text, default="web", server_default="web")
     # The agent's self-reported name (X-Breadsheet-Agent), when an agent made the call
     agent_name: Mapped[str | None] = mapped_column(Text)
 
     def __repr__(self) -> str:
-        return f'<Event | {self.type} at {self.occurred_at}>'
+        return f"<Event | {self.type} at {self.occurred_at}>"
 
 
 class Connection(UuidPrimaryKey, db.Model):
@@ -694,9 +713,10 @@ class Connection(UuidPrimaryKey, db.Model):
     token's SHA-256 is stored. Tokens don't expire; revoking sets `revoked_at`, which also cuts off every
     agent calling through that HA (M4).
     """
-    __tablename__ = 'connections'
 
-    user_id: Mapped[UUID] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    __tablename__ = "connections"
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     user: Mapped[User] = relationship()
     # What the user sees in their connections list, e.g. the HA instance's name
     label: Mapped[str] = mapped_column(Text)
@@ -712,15 +732,15 @@ class Connection(UuidPrimaryKey, db.Model):
 
     def to_v2_dict(self) -> dict:
         return {
-            "id":           str(self.id),
-            "label":        self.label,
-            "scopes":       list(self.scopes),
-            "created_at":   iso(self.created_at),
-            "last_used_at": iso(self.last_used_at)
+            "id": str(self.id),
+            "label": self.label,
+            "scopes": list(self.scopes),
+            "created_at": iso(self.created_at),
+            "last_used_at": iso(self.last_used_at),
         }
 
     def __repr__(self) -> str:
-        return f'<Connection | id: {self.id}, user: {self.user_id}, revoked: {self.revoked_at is not None}>'
+        return f"<Connection | id: {self.id}, user: {self.user_id}, revoked: {self.revoked_at is not None}>"
 
 
 class PanelToken(UuidPrimaryKey, db.Model):
@@ -729,10 +749,11 @@ class PanelToken(UuidPrimaryKey, db.Model):
     where third-party cookies don't work, so the token rides in the page's URL fragment. It acts as the
     connection's user, for bakes only, for 12 hours, and dies with the connection. Only its SHA-256 is stored.
     """
-    __tablename__ = 'panel_tokens'
+
+    __tablename__ = "panel_tokens"
 
     token_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
-    connection_id: Mapped[UUID] = mapped_column(ForeignKey('connections.id', ondelete='CASCADE'), index=True)
+    connection_id: Mapped[UUID] = mapped_column(ForeignKey("connections.id", ondelete="CASCADE"), index=True)
     connection: Mapped[Connection] = relationship()
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -743,10 +764,11 @@ class PairingCode(db.Model):
     A short-lived code for pairing Home Assistant (breadsheet#27): 8 Crockford base32 characters, shown as
     XXXX-XXXX. Ten minutes, single use, one live code per user. Only its SHA-256 is stored.
     """
-    __tablename__ = 'pairing_codes'
+
+    __tablename__ = "pairing_codes"
 
     code_hash: Mapped[bytes] = mapped_column(LargeBinary(32), primary_key=True)
-    user_id: Mapped[UUID] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     user: Mapped[User] = relationship()
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
