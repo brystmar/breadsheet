@@ -1,0 +1,33 @@
+name: Bug report
+description: Something doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. Found a security problem? Please don't file it here: report it privately (see SECURITY.md).
+        Never paste keys, tokens, sign-in links or webhook addresses into an issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The endpoint or command, if you know it (for example `POST /api/v2/bakes`), and whether it was breadsheet.com or a local copy.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, error messages, or how often it happens.

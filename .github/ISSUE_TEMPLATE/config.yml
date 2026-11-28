@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/brystmar/breadsheet/security/advisories/new
+    about: Please don't report security problems in a public issue.
+  - name: How to contribute
+    url: https://github.com/brystmar/breadsheet/blob/main/CONTRIBUTING.md
+    about: Local setup, the coding standards, and how pull requests work.

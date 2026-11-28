@@ -1,0 +1,11 @@
+name: Question
+description: Ask how something works, or how to set it up.
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you're trying to do, and what you've tried so far. Never paste keys, tokens or sign-in links.
+    validations:
+      required: true

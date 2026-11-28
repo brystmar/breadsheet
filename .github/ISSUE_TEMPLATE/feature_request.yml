@@ -1,0 +1,28 @@
+name: Idea or feature request
+description: Suggest something breadsheet could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. Before building anything big, wait for a reply here: see "Before you start" in CONTRIBUTING.md.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The problem or situation, in your own words, rather than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like
+      description: How you picture it working. Mention if it touches another breadsheet repo (the API, the website, or Home Assistant).
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - "Yes, I'd like to open a pull request"
+        - "Maybe, with some guidance"
+        - "No, just suggesting it"
