@@ -1,5 +1,7 @@
 # breadsheet — Claude Context
 
+For anyone working on this repo, and their AI assistant. How to contribute: `CONTRIBUTING.md`.
+
 ## Project Purpose
 A recipe scheduling tool that calculates start/finish times for each step of a baking
 recipe. Particularly designed for sourdough, which has many time-sensitive steps spread
@@ -9,45 +11,32 @@ schedule. Lives at breadsheet.com.
 ## Companion Repos
 - **This repo** (`brystmar/breadsheet`): Python/Flask backend
 - **Frontend** (`brystmar/breadsheet-ui`): React + Vite UI — frontend. It calls
-  this backend's `/api/v1` JSON endpoints. (The old Jinja2/WTForms UI was retired years ago.)
-- **Planned** (`brystmar/breadsheet-hass`): Home Assistant integration (Second Rise project)
+  this backend's `/api/v1` and `/api/v2` JSON endpoints. (The old Jinja2/WTForms UI was retired years ago.)
+- **Home Assistant** (`brystmar/breadsheet-hass`): the Home Assistant integration, which calls `/api/v2`
 
 ## Stack
 | Layer | Technology |
 |---|---|
 | Language | Python 3.14 (App Engine runtime `python314`) |
 | Framework | Flask 3.1, JSON API only (no server-rendered UI): v1 on Flask-RESTful, v2 as a plain Flask blueprint |
-| Database | Postgres 18 on Neon |
+| Database | Postgres 18 (Neon in production; Docker locally) |
 | ORM | SQLAlchemy 2.1 via Flask-SQLAlchemy |
 | Migrations | Alembic via Flask-Migrate (`migrations/`) |
 | Frontend | React (breadsheet-ui repo) |
 | Cloud | Google App Engine standard (GCP) |
-| Local | Docker Compose (Postgres 18 for tests) |
+| Local | Docker Compose: Postgres 18 for development and for tests |
 | Tests | pytest against local Postgres (co-located *_test.py files in backend/) |
 | IDE | PyCharm Professional |
 
-> **DynamoDB is legacy.** The API ran on DynamoDB + PynamoDB until Second Rise M1 (breadsheet#22). The
-> DynamoDB tables (`Recipe`, `Replacement` in `us-west-1`) stay as a fallback until v2 has run
-> cleanly for a while (spec: Infrastructure and migration, step 6); no code in this repo reads them
-> except the one-time migration script (breadsheet#23). Local `.env` points at a copy in `us-east-2`; production is `us-west-1`.
->
-> `etc/migrate_dynamodb.py` loads and verifies in one transaction, comparing the new v1 responses
-> with the live production API; it's a dry run unless given `--commit`. See its docstring for usage.
-> The Neon `dev` branch is loaded. Production gets loaded at the M1 cutover, right before traffic moves.
+> **DynamoDB is legacy.** The API ran on DynamoDB until Second Rise M1 (breadsheet#22). Nothing reads it
+> now except the one-time migration script `etc/migrate_dynamodb.py`.
 
-### Neon Postgres
-- Neon project `winter-sky-40837772` (`breadsheet`), region `aws-us-west-2`, Postgres 18.
-  Branches: `production` (default) and `dev` (local development).
-- The repo is linked via the git-ignored `.neon` file; `neon checkout <branch>` switches
-  branches and pulls that branch's `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` into `.env`.
-  Never put production credentials in local `.env`.
+### Production database (Neon)
 - The app uses the pooled `DATABASE_URL`, which goes through PgBouncer in transaction mode, so
   session state (temp tables, `SET`, advisory locks) can leak between requests. Keep it inside a
   single transaction. `backend/database.py` turns off psycopg's prepared statements and pings
   connections before use, since Neon drops them when it suspends.
 - Alembic always uses `DATABASE_URL_UNPOOLED` (`Config.MIGRATIONS_DATABASE_URI`).
-- `backend/database_test.py` runs a live round trip against the branch in `.env`; it is
-  skipped when `DATABASE_URL` is unset.
 
 ## Dependency Versions
 Pinned in `requirements.txt` (production) and `requirements-dev.txt` (adds test tools):
@@ -75,17 +64,19 @@ days after a release (security fixes come right away). When merging one, update 
 ```
 breadsheet/
 ├── main.py                  # Entrypoint: creates the app, GCP redirect handler
+├── .env.example             # Local settings to copy to .env (CONTRIBUTING.md)
 ├── requirements.txt         # Production dependencies (App Engine installs only this)
-├── requirements-dev.txt     # Adds pytest
+├── requirements-dev.txt     # Adds pytest and Ruff
+├── ruff.toml                # Lint and format settings
 ├── app.yaml                 # GCP App Engine config
 ├── deploy.sh                # No-promote deploy (see Deploys)
-├── docker-compose.yaml      # Local Postgres for tests
+├── docker-compose.yaml      # Local Postgres: breadsheet-dev-db (development) and breadsheet-db (tests)
 ├── conftest.py              # Pytest fixtures (app, test database, client)
 ├── migrations/              # Alembic (Flask-Migrate) env and versions
 ├── etc/
 │   ├── migrate_dynamodb.py  # One-time DynamoDB → Postgres load and verification (breadsheet#23)
 │   ├── admin_recipes.py     # Export, create, update and archive default recipes with the admin key (breadsheet#28)
-│   └── backup_postgres.sh   # Weekly pg_dump to the NAS (breadsheet#25; see Backups)
+│   └── backup_postgres.sh   # Weekly pg_dump backups of production (breadsheet#25; the maintainer's)
 ├── backend/
 │   ├── __init__.py          # create_app() factory: db, migrations, CORS, v1 and v2 endpoints
 │   ├── config.py            # Config: database URLs, ports, domain, env detection
@@ -358,8 +349,8 @@ signups only. `GET /api/v2/usernames/<username>` runs the same checks one name a
 registration form. Key links are
 `breadsheet.com/k#<key>` (the fragment never reaches a server).
 
-**Test users** (`backend/smoke_users.py`): `test-dev-NN` on the Neon `dev` branch and `test-prod-NN` in
-production, for manual and smoke testing. Only this command makes them (no signup rate limit, no events),
+**Test users** (`backend/smoke_users.py`): `test-dev-NN` and `test-prod-NN` accounts for manual and smoke
+testing. Only this command makes them (no signup rate limit, no events),
 and every usage metric leaves them out. Keys go to a new file only you can read, never the terminal: move
 them to the password manager and delete the file. Keep the file out of the repo.
 
@@ -369,18 +360,13 @@ them to the password manager and delete the file. Keep the file out of the repo.
 .venv/bin/flask --app main test-users delete test-dev-03   # also deletes their recipes, bakes and events
 ```
 
-For production, set `DATABASE_URL` to production for that one command, the same way as a migration.
-In production, test users may bake and keep personal recipes, but never publish to the community
-library: smoke tests must not create publicly visible data.
-
 **Admins** (`backend/admin_routes.py`, breadsheet#86): users with `is_admin`, signed in like anyone
 else. `require_admin()` accepts a signed-in admin's session, or the admin key for scripts. Signed out
 gets 401 `not_signed_in`, a non-admin 403 `admin_required`, and a device token 403 `scope_missing` (even
-an admin's own). Grant admin only from the command line, like a migration (`DATABASE_URL` set for that one
-command for production):
+an admin's own). Grant admin only from the command line, like a migration:
 
 ```bash
-.venv/bin/flask --app main admins grant tberg brystmar     # unknown names change nothing
+.venv/bin/flask --app main admins grant alice bob          # unknown names change nothing
 .venv/bin/flask --app main admins list
 .venv/bin/flask --app main admins create admin --admin --keys-file ~/Desktop/admin-key.txt   # reserved names allowed
 ```
@@ -394,7 +380,7 @@ rename a user (`PATCH .../users/<id>`: signup's rules, reserved names allowed), 
 server has only its SHA-256 (`ADMIN_KEY_HASH`) and compares in constant time. Wrong keys (and malformed
 `Authorization` headers) get 401 `admin_key_invalid` and count toward the admin-failure rate limit;
 with no hash configured, the key never works. Use the script (the key comes from the password manager,
-set for that one command; `BREADSHEET_API` defaults to production):
+set for that one command; `BREADSHEET_API` defaults to production, so set it to `http://localhost:5050` locally):
 
 ```bash
 ADMIN_KEY=... python etc/admin_recipes.py export <slug-or-id> > recipe.json   # no key needed
@@ -437,15 +423,18 @@ in `env_variables.yaml` — GCP must not see this value.
 
 Key values:
 - `APP_ENV` — `local` for local dev; absent/unset for GCP
-- `DATABASE_URL` — Neon pooled connection string (locally the `dev` branch)
-- `DATABASE_URL_UNPOOLED` — Neon direct connection string, for Alembic
-- `BOUND_PORT` — local port (set in `.flaskenv`)
+- `DATABASE_URL` — the app's connection string: the local Docker database (`.env.example`), or Neon's pooled
+  URL in production
+- `DATABASE_URL_UNPOOLED` — a direct connection string, for Alembic (the same as `DATABASE_URL` locally)
+- `BOUND_PORT` — local port (5050 in `.env.example`)
+- `BIND_HOST` — local address to listen on, `127.0.0.1` unless set (the Docker bridge on Linux, for a Home
+  Assistant in Docker); never `0.0.0.0`, since the local server runs with the debugger on
 - `DOMAIN_URL` — `breadsheet.com`
 - `SECRET_KEY` — signs session cookies, so anyone who has it can sign in as any user. Different in
   every environment (`.env` locally, `env_variables.yaml` in production); never log or commit it.
   `create_app()` refuses to start without one. Rotating it signs every browser out.
 - `ADMIN_KEY_HASH` — hex SHA-256 of the admin key (`etc/admin_recipes.py new-key`). Different in
-  every environment; the production key itself lives only in the password manager, never in `.env`.
+  every environment; a production key never goes in `.env`.
 - `LOG_LEVEL` — `DEBUG` locally and `INFO` on App Engine by default
 - `LOG_FILE` — optional, local only: also write logs to this file (e.g. `logs/breadsheet.log`)
 
@@ -462,9 +451,12 @@ Key values:
   Log ids instead.
 
 ## Running Locally
+See `CONTRIBUTING.md` for the full setup. In short:
 ```bash
+cp .env.example .env                       # then set SECRET_KEY
+docker compose up -d breadsheet-dev-db     # local Postgres on 5434 that keeps its data
 .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/flask db upgrade      # apply migrations to the Neon dev branch in .env
+.venv/bin/flask db upgrade                 # apply migrations to the database in .env
 .venv/bin/python main.py
 ```
 The `.venv` is built on Python 3.14 to match App Engine.
@@ -482,7 +474,7 @@ because migrations run before the new code takes traffic, and rollback is just m
 - Contract: drop or tighten columns (NOT NULL, renames, removals) only in a later release, once no
   deployed version that might take traffic still uses the old shape.
 - Never rename a column in one step; add the new one, dual-write, backfill, then drop the old one later.
-- Test each migration on the Neon `dev` branch (or a fresh branch from production) first.
+- Test each migration against your local database, and run the tests (they build the schema from the migrations).
 
 ## GCP Notes
 - `app.yaml` sets `runtime: python314` (newest App Engine standard Python runtime;
@@ -498,29 +490,15 @@ because migrations run before the new code takes traffic, and rollback is just m
   drops it silently. The SDK returns `None` instead of raising when memcache is off, so
   `backend/cache.py` logs a warning when that happens. Confirm the rate limit trips after a deploy.
   `main.py` wraps the app with the SDK's `wrap_wsgi_app` when running on App Engine (`GAE_ENV`).
-- `env_variables.yaml` (git-ignored) holds production config, including the production branch's
-  pooled `DATABASE_URL` (added at the M1 cutover).
-
-## Deploys
-No maintenance windows or maintenance mode.
-1. Run new Alembic migrations against production first (`DATABASE_URL_UNPOOLED` for the
-   `production` branch, set only for that command, never saved in `.env`). They must be
-   expand-then-contract (see Migrations).
-2. `./deploy.sh [version]` deploys with `--no-promote`, so the new version gets no traffic.
-3. Smoke-test it at `https://<version>-dot-breadsheet.wl.r.appspot.com`. The new version shares the
-   production database with the version that still has traffic, so **don't create data the live version
-   would show publicly** (e.g. personal recipes, which pre-`m2f` versions list on the homepage) until
-   traffic has moved; test those after step 4, then delete the test data.
-4. Move traffic: `gcloud app services set-traffic default --splits <version>=1`.
-5. Roll back by moving traffic to the previous version. Keep the last few versions deployed;
-   delete older ones to stay within App Engine's version limit.
+- `env_variables.yaml` (git-ignored, the maintainer's) holds production config.
+- Deploys are versioned and never promoted automatically; the maintainer runs them (migrations first,
+  expand-then-contract).
 
 ## How Second Rise ships
 Trunk-based: `main` is the only long-lived branch, in all three repos. There's no milestone branch.
 - **One short-lived branch per issue,** named for it (e.g. `26-users-sessions`), merged into `main`
   by PR with a merge commit. Fixes to the live app follow the same path.
-- **Backend work ships to production as it merges** (or in small batches), using the deploy steps
-  above. `/api/v2` only adds endpoints, so new ones sit unused until the UI calls them.
+- **Backend work ships to production as it merges** (or in small batches); the maintainer deploys. `/api/v2` only adds endpoints, so new ones sit unused until the UI calls them.
 - **The UI hides unfinished work behind a milestone toggle** in the footer (breadsheet-ui#41):
   `m1` (today's app, the default) or `m2`, with later milestones added as levels. It's stored in
   the browser only. Releasing a milestone means changing the default level, not merging a branch;
@@ -529,48 +507,6 @@ Trunk-based: `main` is the only long-lived branch, in all three repos. There's n
   M2 adds personal and draft recipes to `recipes`, v1 endpoints return defaults only.
 - **Migrations are expand-then-contract** (see Migrations), so every deployed version works with
   the current schema whichever way traffic points.
-
-## Backups
-Weekly `pg_dump` of the production branch to Thomas's TrueNAS NAS, keeping the newest 12
-(`etc/backup_postgres.sh`). The NAS only connects out to Neon. Neon's own point-in-time restore
-covers recent mistakes; these dumps cover anything older or a lost Neon project.
-
-**Read-only role.** Backups connect as `breadsheet_backup`, a member of `pg_read_all_data` only
-(it covers tables added later, too). Create it with SQL, in the Neon SQL Editor on the target
-branch, never on the console's Roles page, which adds roles to `neon_superuser`:
-```sql
-CREATE ROLE breadsheet_backup LOGIN PASSWORD '<strong random password>';
-GRANT pg_read_all_data TO breadsheet_backup;
-```
-
-**NAS setup** (TrueNAS SCALE; Docker must be available to root, which on SCALE means Apps has a
-pool assigned, under Apps → Configuration → Choose Pool):
-- Copy `etc/backup_postgres.sh` to a dataset on the NAS, e.g. `/mnt/<pool>/scripts/`, and `chmod 700` it.
-- Create the credentials file, readable only by root (`chmod 600`; the script refuses anything looser):
-  ```
-  PGHOST=<production direct host, without -pooler>
-  PGDATABASE=neondb
-  PGUSER=breadsheet_backup
-  PGPASSWORD=<password>
-  PGSSLMODE=require
-  ```
-- System → Advanced Settings → Cron Jobs → Add: run as `root`, weekly (Sundays 03:00), command
-  `/mnt/<pool>/scripts/backup_postgres.sh /mnt/<pool>/backups/breadsheet /mnt/<pool>/backups/breadsheet-backup.env`.
-  Hide standard output but not standard error, so failures reach TrueNAS's alert email.
-- The script dumps to a `.partial` file, checks it's a readable archive containing `recipes`, and
-  only then renames it and prunes, so failures never delete good backups. `PG_IMAGE` must stay at or
-  above the server's major version (Postgres 18).
-- Exit codes (TrueNAS's "Run Now" shows only the code): 2 bad arguments or credentials-file
-  permissions, 3 `pg_dump` failed (Docker, connection, or login), 4 unreadable dump, 5 no `recipes`
-  table (expected before the M1 cutover, while production is empty).
-
-**Restore** (into an empty database, e.g. on a new Neon branch or the local test Postgres):
-```bash
-docker run --rm -i postgres:18.6 pg_restore --no-owner --no-acl --exit-on-error \
-    --dbname="<target URL>" < breadsheet-<timestamp>.dump
-```
-Then check it with `.venv/bin/python -m etc.migrate_dynamodb --database-url "<target URL>" --verify-only`
-(while DynamoDB is still around), or by spot-checking `GET /api/v1/recipes` against the restored data.
 
 ## Testing
 ```bash
@@ -582,7 +518,8 @@ docker compose up -d breadsheet-db   # local Postgres 18 on port 5433 (data in t
 - The `database` fixture rebuilds the test schema from the Alembic migrations (downgrade to base,
   then upgrade), so tests cover the migrations too. The `client` fixture truncates every table.
 - Tests that need the database skip when the container isn't running. Tests never touch Neon,
-  except the live round trip in `database_test.py`. Override the target with `TEST_DATABASE_URL`.
+  except the live round trip in `database_test.py`, which runs against `DATABASE_URL` and is skipped when
+  it's unset. Override the test target with `TEST_DATABASE_URL`.
 - `migrations_test.py` fails if the models and the migrated schema differ: add a migration.
 - CI (`.github/workflows/tests.yml`) runs pytest against a throwaway `postgres:18.6` service on every
   PR and push to `main`, with `REQUIRE_TEST_DATABASE=1` so an unreachable database fails the run
@@ -598,61 +535,8 @@ docker compose up -d breadsheet-db   # local Postgres 18 on port 5433 (data in t
 - Ids are UUIDv7, assigned by the server; never accept client-supplied ids
 - Credentialed CORS on `/api/*` for `Config.CORS_ORIGINS` only: `https://breadsheet.com` and `https://www.breadsheet.com`, plus the Vite dev server when `local`. Never use wildcard origins or set `Access-Control-Allow-Origin` by hand
 
-## Current Status
-- Backend stable and deployed to GCP; React (breadsheet-ui) is the only frontend
-- Runtime and dependencies upgraded to current stable (Python 3.14, Nov 2026)
-- Second Rise M1 complete (2026-11-04): production runs v1 on Neon Postgres
-- M2 in progress. Live since 2026-11-05: users, key sign-in, sessions, and rate limits
-  (breadsheet#26)
-- Backend logging refactor (breadsheet#67) live since 2026-11-05: structured logs on App Engine,
-  production `LOG_LEVEL` is `INFO`
-- Usernames must start with a letter (breadsheet#69, 2026-11-05)
-- Recipe scopes, copy-to-personal, slugs and suffixes (breadsheet#29) live since 2026-11-05
-- The reserved usernames `brystmar`, `breadsheet` and `tberg` are registered in production (inserted
-  directly, since signup refuses reserved names); their keys are with Thomas
-- Admin key and read-only v1 (breadsheet#28) live since 2026-11-05; the UI's v1 edit controls were
-  removed first (breadsheet-ui#45)
-- Community recipes (breadsheet#58) live since 2026-11-05; the UI for them doesn't exist yet
-- Recipe detail levels, the Then Wait, and drafts (breadsheet#30) live since 2026-11-05; no UI yet
-  (breadsheet-ui#31)
-- Recipe categories, prerequisites and archiving (breadsheet#59) live since 2026-11-06; the starter recipe
-  is `prep` and the prerequisite of the two sourdough defaults
-- Bakes (breadsheet#31) live since 2026-11-06: start (optionally partway through), check-off, complete,
-  cancel, expiry an hour past the projected end; no bake UI yet (breadsheet-ui#33). Doubled-slash URLs
-  return 404 (breadsheet#77)
-- Skipping a step mid-bake (breadsheet#78) live since 2026-11-07
-- Product events and metrics (breadsheet#34) live since 2026-11-07; production Postgres is at migration
-  `0009`. `flask --app main metrics` prints the spec's usage metrics, read-only (point `DATABASE_URL` at
-  production for one command to read it)
-- The `/api/v2` contract is frozen and documented (breadsheet#32) since 2026-11-07: `docs/api-v2.md`
-- Test users (`test-dev-NN`, `test-prod-NN`) and the reserved `test-` prefix live since 2026-11-08;
-  `test-dev-01`–`05` and `test-prod-01`–`05` exist, keys with Thomas
-- Username availability check and stricter username rules (breadsheet#83) live since 2026-11-08
-- M3 started. HA pairing codes, device tokens with scopes, and connections (breadsheet#27) live since
-  2026-11-08. The pairing UI on `/profile` (breadsheet-ui#29) is live since 2026-11-09
-- Admin flag (breadsheet#86) live since 2026-11-09; production Postgres is at migration `0012`. Admins in
-  production: `admin`, `brystmar`, `rak`, `tberg` (keys with Thomas). The admin UI (breadsheet-ui#65) curates
-  default recipes at `/admin/recipes`
-- Admin users, key reset, rename, and metrics (breadsheet#87, breadsheet-ui#66) live since 2026-11-09, at
-  `/admin/users` and `/admin/metrics`; no migration
-- `POST /api/v2/devices` returns the paired `user` (breadsheet#90, for breadsheet-hass#1) since 2026-11-09;
-  no migration
-- Fancy alerts for users with a paired HA, the `alert` filter, ETags, poll intervals, and idle polls from the
-  cache (breadsheet#33) live since 2026-11-09; no migration. Idle polls suggest 2 minutes (breadsheet#92)
-- Webhook nudges to Home Assistant (breadsheet#93) live since 2026-11-09. Nothing registers a webhook until the
-  first breadsheet-hass release
-- Panel tokens for Home Assistant's sidebar panel (breadsheet#95) live since 2026-11-09; production Postgres is
-  at migration `0014`
-- Renaming connections (`PATCH /api/v2/connections/<id>`, breadsheet#97) live since 2026-11-10; no migration
-- App Engine versions use an `m3` prefix from M3 on. `m3j` serves all traffic (since 2026-11-10); `m3i` is
-  kept as the rollback (`m3d` to `m3h` are still deployed too). Every version before `m3d`, including `py314` (the DynamoDB version), was deleted on
-  2026-11-09 because their uploads included local secrets. Keep the previous version as the rollback
-- Deploys honor `.gitignore` since 2026-11-09 (`.gcloudignore` had `!include:.gitignore` instead of
-  `#!include:.gitignore`, so `.env`, `env_variables.yaml`, `.aws/` and other local files were uploaded).
-  Check with `gcloud meta list-files-for-upload` after changing either ignore file
-
 ## Second Rise spec
-The source of truth is `./docs/second-rise.md`, in this repo. Read it before planning or executing any Second Rise work. If it needs changes, say so and stop.
+The source of truth is `./docs/second-rise.md`, in this repo. Read it before planning or executing any Second Rise work. Don't change it as part of other work: propose spec changes in an issue.
 
 The backlog is GitHub issues across breadsheet, breadsheet-ui, and breadsheet-hass; the spec's
 backlog table links each one. Refer to work by issue (`breadsheet#26`), always with its title,

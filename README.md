@@ -15,3 +15,8 @@ Steps within a bread recipe often have a range of acceptable timing. Breadsheet 
 * **Database:** Postgres (Neon)
 
 Full documentation on the [wiki](https://github.com/brystmar/breadsheet/wiki/Backend-API-Documentation).
+
+# Contributing
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run breadsheet on your own machine, the
+coding standards, and how pull requests work. Report security problems privately, as described in
+[SECURITY.md](SECURITY.md).

@@ -167,3 +167,6 @@ pip-selfcheck.json
 
 # DynamoDB export snapshots from etc/migrate_dynamodb.py
 exports/
+
+# Maintainer-only notes for Claude Code
+CLAUDE.local.md
