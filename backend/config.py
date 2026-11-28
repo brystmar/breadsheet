@@ -22,6 +22,9 @@ class Config(object):
 
     # App-related
     BOUND_PORT = environ.get("BOUND_PORT")
+    # Local only. 127.0.0.1 unless set: the local server runs with the debugger on, so never 0.0.0.0. On Linux, a
+    # Home Assistant in Docker reaches the host through the Docker bridge (172.17.0.1 by default), so bind there.
+    BIND_HOST = environ.get("BIND_HOST", "127.0.0.1")
     DOMAIN_URL = environ.get("DOMAIN_URL")
 
     # The website, for links the API hands out (Home Assistant's panel URL): the Vite dev server locally

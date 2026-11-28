@@ -1,12 +1,21 @@
+# Local Postgres databases (contributors: see CONTRIBUTING.md)
+#
+#   docker compose up -d breadsheet-dev-db   # the database `python main.py` uses (with .env from .env.example)
+#   docker compose up -d breadsheet-db       # the throwaway database the tests use
 services:
-  breadsheet-backend:
-    build: ./breadsheet
-    volumes:
-      - ./breadsheet:/usr/src/app
+  # Keeps its data between restarts. `docker compose down -v` deletes it.
+  breadsheet-dev-db:
+    image: postgres:18.6
+    environment:
+      POSTGRES_USER: breadsheet
+      POSTGRES_PASSWORD: breadsheet
+      POSTGRES_DB: breadsheet_dev
     ports:
-      - 5001:5001
+      - 5434:5432
+    volumes:
+      - breadsheet-dev-data:/var/lib/postgresql
 
-  # Disposable Postgres for the test suite (local-only credentials); dev data lives on Neon's `dev` branch
+  # Disposable Postgres for the test suite (local-only credentials); in memory, so a restart empties it
   breadsheet-db:
     image: postgres:18.6
     environment:
@@ -17,3 +26,6 @@ services:
       - 5433:5432
     tmpfs:
       - /var/lib/postgresql
+
+volumes:
+  breadsheet-dev-data:
