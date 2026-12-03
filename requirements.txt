@@ -5,11 +5,11 @@ Flask-RESTful==0.3.10
 Flask-Cors==6.0.5
 Flask-SQLAlchemy==3.1.1
 Flask-Migrate==4.1.0
-SQLAlchemy==2.1.6
+SQLAlchemy==2.1.9
 alembic==1.20.1
-psycopg[binary]==3.3.7
+psycopg[binary]==3.3.9
 python-dotenv==1.2.4
-Markdown==3.11.2
+Markdown==3.11.3
 
 # IANA time zones for bakes, independent of the host's zoneinfo files
 tzdata==2026.6
