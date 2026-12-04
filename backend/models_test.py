@@ -1,6 +1,6 @@
 """Unit tests for the SQLAlchemy models. None of these touch the database."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from pytest import raises
@@ -27,10 +27,10 @@ def make_recipe(**kwargs) -> Recipe:
 
 
 class TestParseV1Datetime:
-    fallback = datetime(2020, 1, 1, tzinfo=timezone.utc)
+    fallback = datetime(2020, 1, 1, tzinfo=UTC)
 
     def test_epoch_ms(self):
-        assert parse_v1_datetime(1550307600000, self.fallback) == datetime(2019, 2, 16, 9, tzinfo=timezone.utc)
+        assert parse_v1_datetime(1550307600000, self.fallback) == datetime(2019, 2, 16, 9, tzinfo=UTC)
         assert parse_v1_datetime(1550307600000.5, self.fallback).microsecond == 500
 
     def test_empty_values_use_fallback(self):
@@ -38,10 +38,8 @@ class TestParseV1Datetime:
             assert parse_v1_datetime(value, self.fallback) == self.fallback
 
     def test_iso_strings(self):
-        assert parse_v1_datetime("2019-02-16T09:00:00+00:00", self.fallback) == datetime(
-            2019, 2, 16, 9, tzinfo=timezone.utc
-        )
-        assert parse_v1_datetime("2019-02-16T09:00:00", self.fallback).tzinfo == timezone.utc
+        assert parse_v1_datetime("2019-02-16T09:00:00+00:00", self.fallback) == datetime(2019, 2, 16, 9, tzinfo=UTC)
+        assert parse_v1_datetime("2019-02-16T09:00:00", self.fallback).tzinfo == UTC
 
     def test_invalid(self):
         with raises(ValueError):
@@ -61,8 +59,8 @@ class TestRecipeModel:
         assert recipe.source is None
         assert recipe.difficulty == "Advanced"
         assert recipe.solve_for_start is False
-        assert recipe.date_added == datetime(2019, 2, 16, 9, tzinfo=timezone.utc)
-        assert recipe.start_time == datetime(2019, 2, 16, 10, tzinfo=timezone.utc)
+        assert recipe.date_added == datetime(2019, 2, 16, 9, tzinfo=UTC)
+        assert recipe.start_time == datetime(2019, 2, 16, 10, tzinfo=UTC)
         assert [s.position for s in recipe.steps] == [1, 2]
         assert [(s.wait_min, s.wait_max) for s in recipe.steps] == [(1800, 1800), (3600, 3600)]
 
@@ -74,7 +72,7 @@ class TestRecipeModel:
         assert recipe.solve_for_start is True
         assert recipe.steps == []
         assert recipe.length == 0
-        assert abs((datetime.now(timezone.utc) - recipe.date_added).total_seconds()) < 1
+        assert abs((datetime.now(UTC) - recipe.date_added).total_seconds()) < 1
 
     def test_start_time_falls_back_to_date_added_when_null(self):
         recipe = make_recipe(start_time=None)

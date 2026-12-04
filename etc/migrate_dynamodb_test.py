@@ -1,6 +1,6 @@
 """Unit tests for the DynamoDB migration's transforms. None of these touch DynamoDB or Postgres."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from pytest import raises
@@ -36,7 +36,7 @@ ITEM = {
 
 class TestUuid7At:
     def test_timestamp_and_version(self):
-        moment = datetime(2019, 2, 16, 9, tzinfo=timezone.utc)
+        moment = datetime(2019, 2, 16, 9, tzinfo=UTC)
         new_id = uuid7_at(moment)
 
         assert new_id.version == 7
@@ -44,20 +44,20 @@ class TestUuid7At:
         assert new_id.int >> 80 == int(moment.timestamp() * 1000)
 
     def test_offset_orders_ids(self):
-        moment = datetime(2019, 2, 16, 9, tzinfo=timezone.utc)
+        moment = datetime(2019, 2, 16, 9, tzinfo=UTC)
         ids = [uuid7_at(moment, offset_ms=n) for n in range(5)]
         assert ids == sorted(ids)
         assert len(set(ids)) == 5
 
     def test_random(self):
-        moment = datetime(2019, 2, 16, 9, tzinfo=timezone.utc)
+        moment = datetime(2019, 2, 16, 9, tzinfo=UTC)
         assert uuid7_at(moment) != uuid7_at(moment)
 
 
 class TestHelpers:
     def test_parse_dynamodb_datetime(self):
         assert parse_dynamodb_datetime("2020-09-20T17:57:01.855970+0000") == datetime(
-            2020, 9, 20, 17, 57, 1, 855970, tzinfo=timezone.utc
+            2020, 9, 20, 17, 57, 1, 855970, tzinfo=UTC
         )
 
     def test_plain(self):
@@ -82,9 +82,9 @@ class TestToRecipe:
         assert recipe.url is None
         assert recipe.difficulty == "Iron Chef"
         assert recipe.solve_for_start is False
-        assert recipe.date_added == datetime(2019, 2, 16, 9, tzinfo=timezone.utc)
-        assert recipe.start_time == datetime(2019, 2, 16, 10, 30, 0, 500000, tzinfo=timezone.utc)
-        assert recipe.last_modified == datetime(2026, 11, 3, 18, tzinfo=timezone.utc)
+        assert recipe.date_added == datetime(2019, 2, 16, 9, tzinfo=UTC)
+        assert recipe.start_time == datetime(2019, 2, 16, 10, 30, 0, 500000, tzinfo=UTC)
+        assert recipe.last_modified == datetime(2026, 11, 3, 18, tzinfo=UTC)
         assert recipe.length == 5400
 
     def test_ids_dated_to_date_added(self):

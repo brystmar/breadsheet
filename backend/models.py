@@ -1,6 +1,6 @@
 """SQLAlchemy models: recipes, recipe_steps, and replacements (M1); users, recipe scopes, detail, categories, bakes (M2)."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
@@ -32,11 +32,11 @@ def iso(value: datetime | None, zone: str | None = None) -> str | None:
     """An ISO 8601 timestamp in UTC, or in an IANA time zone with its offset."""
     if value is None:
         return None
-    return value.astimezone(ZoneInfo(zone) if zone else timezone.utc).isoformat()
+    return value.astimezone(ZoneInfo(zone) if zone else UTC).isoformat()
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def parse_v1_datetime(value, fallback: datetime) -> datetime:
@@ -52,10 +52,10 @@ def parse_v1_datetime(value, fallback: datetime) -> datetime:
 
     if isinstance(value, (int, float)):
         # Convert from JS milliseconds to seconds
-        return datetime.fromtimestamp(value / 1000, timezone.utc)
+        return datetime.fromtimestamp(value / 1000, UTC)
 
     parsed = datetime.fromisoformat(str(value))
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 class UuidPrimaryKey:
@@ -95,7 +95,7 @@ class Recipe(UuidPrimaryKey, db.Model):
     owner_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT", name="fk_recipes_owner_id_users"), index=True
     )
-    owner: Mapped["User | None"] = relationship(lazy="selectin")
+    owner: Mapped[User | None] = relationship(lazy="selectin")
 
     # User-facing URLs: /recipes/<slug> for defaults, /recipes/<slug>-<public_suffix> for personal recipes.
     #   Default slugs never change; a personal recipe's slug follows its name and the suffix does the lookup.
@@ -149,7 +149,7 @@ class Recipe(UuidPrimaryKey, db.Model):
     last_modified: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
 
     # Ordered list of steps
-    steps: Mapped[list["RecipeStep"]] = relationship(
+    steps: Mapped[list[RecipeStep]] = relationship(
         back_populates="recipe",
         order_by="RecipeStep.position",
         cascade="all, delete-orphan",
@@ -158,7 +158,7 @@ class Recipe(UuidPrimaryKey, db.Model):
     )
 
     # Prep recipes, any one of which gets you ready to start this one, in order (breadsheet#59)
-    prerequisite_links: Mapped[list["RecipePrerequisite"]] = relationship(
+    prerequisite_links: Mapped[list[RecipePrerequisite]] = relationship(
         foreign_keys="RecipePrerequisite.recipe_id",
         order_by="RecipePrerequisite.position",
         cascade="all, delete-orphan",
@@ -170,7 +170,7 @@ class Recipe(UuidPrimaryKey, db.Model):
         """Drafts are visible only to their owner; everything else opens for anyone with the id or link."""
         return not self.is_draft or (viewer is not None and self.owner_id == viewer.id)
 
-    def prerequisites_for(self, viewer) -> list["Recipe"]:
+    def prerequisites_for(self, viewer) -> list[Recipe]:
         """This recipe's prerequisites in order, leaving out any the viewer can't see (someone else's draft)."""
         return [link.prerequisite for link in self.prerequisite_links if link.prerequisite.visible_to(viewer)]
 
@@ -225,9 +225,9 @@ class Recipe(UuidPrimaryKey, db.Model):
         Convert this recipe (including any steps) to a python dictionary.
         Returns dates in ISO format (default), or as a JavaScript-friendly epoch.
         """
-        date_added = self.date_added.astimezone(timezone.utc)
-        start_time = self.start_time.astimezone(timezone.utc)
-        last_modified = self.last_modified.astimezone(timezone.utc)
+        date_added = self.date_added.astimezone(UTC)
+        start_time = self.start_time.astimezone(UTC)
+        last_modified = self.last_modified.astimezone(UTC)
 
         output = {
             "id": str(self.id),
@@ -271,12 +271,12 @@ class Recipe(UuidPrimaryKey, db.Model):
             "owner": self.owner.username if self.owner else None,
             "is_mine": viewer is not None and self.owner_id == viewer.id,
             "source_recipe_id": str(self.source_recipe_id) if self.source_recipe_id else None,
-            "published_at": self.published_at.astimezone(timezone.utc).isoformat() if self.published_at else None,
+            "published_at": self.published_at.astimezone(UTC).isoformat() if self.published_at else None,
             "detail_level": self.detail_level,
             "is_draft": self.is_draft,
             "category": self.category,
             "prerequisite_ids": [str(recipe.id) for recipe in self.prerequisites_for(viewer)],
-            "archived_at": self.archived_at.astimezone(timezone.utc).isoformat() if self.archived_at else None,
+            "archived_at": self.archived_at.astimezone(UTC).isoformat() if self.archived_at else None,
             "name": self.name,
             "author": self.author or None,
             "source": self.source or None,
@@ -285,8 +285,8 @@ class Recipe(UuidPrimaryKey, db.Model):
             "length_seconds": self.length,
             "length_max_seconds": self.length_max,
             "step_count": len(self.steps),
-            "created_at": self.date_added.astimezone(timezone.utc).isoformat(),
-            "updated_at": self.last_modified.astimezone(timezone.utc).isoformat(),
+            "created_at": self.date_added.astimezone(UTC).isoformat(),
+            "updated_at": self.last_modified.astimezone(UTC).isoformat(),
         }
 
     def to_v2_dict(self, viewer=None) -> dict:
@@ -458,7 +458,7 @@ class User(UuidPrimaryKey, db.Model):
         return {
             "id": str(self.id),
             "username": self.username,
-            "created_at": self.created_at.astimezone(timezone.utc).isoformat(),
+            "created_at": self.created_at.astimezone(UTC).isoformat(),
             "is_admin": bool(self.is_admin),
         }
 
@@ -527,7 +527,7 @@ class Bake(UuidPrimaryKey, db.Model):
     # How a completed bake ended: finished (every step done), canceled by the owner, or expired
     outcome: Mapped[str | None] = mapped_column(Text)
 
-    steps: Mapped[list["BakeStep"]] = relationship(
+    steps: Mapped[list[BakeStep]] = relationship(
         back_populates="bake",
         order_by="BakeStep.position",
         cascade="all, delete-orphan",
