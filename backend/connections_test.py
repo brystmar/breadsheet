@@ -1,7 +1,7 @@
 """Tests for Home Assistant pairing, device tokens, scopes, and connections (breadsheet#27)."""
 
 import re
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from sqlalchemy import select
 
@@ -271,7 +271,7 @@ def test_bakes_started_in_a_browser_say_web(app, baker, loaf, clock):
 
 def test_metrics_count_bakes_started_while_ha_was_paired(app, client):
     """Real time throughout: the metric compares the bake's start with the connection's pairing."""
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from backend.metrics import run_metrics
 
@@ -285,7 +285,7 @@ def test_metrics_count_bakes_started_while_ha_was_paired(app, client):
                 "recipe_id": recipe["id"],
                 "anchor_type": "start",
                 "time_zone": "America/Los_Angeles",
-                "anchor_time": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+                "anchor_time": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
             },
         )
 

@@ -21,7 +21,7 @@ the latest Alembic revision (`flask db upgrade`), with empty tables.
 """
 
 from argparse import ArgumentParser
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from json import dump, loads
 from os import makedirs, path, urandom
@@ -90,7 +90,7 @@ def export_dynamodb() -> dict:
 def save_snapshot(export: dict) -> str:
     """Archives exactly what was exported, in the git-ignored exports/ folder."""
     makedirs(EXPORTS_DIR, exist_ok=True)
-    filename = path.join(EXPORTS_DIR, f"dynamodb-{datetime.now(timezone.utc):%Y%m%dt%H%M%S}.json")
+    filename = path.join(EXPORTS_DIR, f"dynamodb-{datetime.now(UTC):%Y%m%dt%H%M%S}.json")
     with open(filename, "w") as file:
         dump(export, file, indent=2, ensure_ascii=False)
     return filename
@@ -117,7 +117,7 @@ def uuid7_at(moment: datetime, offset_ms: int = 0) -> UUID:
 
 
 def parse_dynamodb_datetime(value: str) -> datetime:
-    return datetime.strptime(value, DYNAMODB_DATETIME_FORMAT).astimezone(timezone.utc)
+    return datetime.strptime(value, DYNAMODB_DATETIME_FORMAT).astimezone(UTC)
 
 
 def blank_to_none(value: str | None) -> str | None:

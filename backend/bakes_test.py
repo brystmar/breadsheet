@@ -1,6 +1,6 @@
 """Tests for bakes (breadsheet#31): start, projection, check-off, cancel, auto-complete, time zones, idempotency."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from pytest import fixture
 from sqlalchemy import select
@@ -11,7 +11,7 @@ from backend.recipe_routes_v2_test import create, register
 
 HOUR = 3600
 # Saturday 2026-10-31, 9am in Los Angeles (PDT). Daylight saving ends Sunday at 2am.
-NOW = datetime(2026, 10, 31, 16, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 31, 16, 0, tzinfo=UTC)
 LA = "America/Los_Angeles"
 
 LOAF = {

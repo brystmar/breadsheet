@@ -7,7 +7,7 @@ from backend.database import ENGINE_OPTIONS, sqlalchemy_url
 from backend.environment import local
 
 
-class Config(object):
+class Config:
     # Values come from the environment: `.env` locally (loaded by backend/environment.py), and
     #   env_variables.yaml on App Engine
 
