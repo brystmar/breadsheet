@@ -46,19 +46,20 @@ days after a release (security fixes come right away). When merging one, update 
 | Package | Version |
 |---|---|
 | Flask | 3.1.3 |
-| gunicorn | 26.2.0 (App Engine entrypoint) |
+| gunicorn | 27.0.1 (App Engine entrypoint) |
 | Flask-RESTful | 0.3.10 (unmaintained since 2023; v1 only, and `/api/v2` doesn't use it) |
 | Flask-Cors | 6.0.5 |
 | Flask-SQLAlchemy | 3.1.1 (last release 2023; verified with SQLAlchemy 2.1) |
 | Flask-Migrate | 4.1.0 |
-| SQLAlchemy | 2.1.6 |
+| SQLAlchemy | 2.1.9 |
 | alembic | 1.20.1 |
-| psycopg[binary] | 3.3.7 |
+| psycopg[binary] | 3.3.9 |
 | python-dotenv | 1.2.4 |
-| Markdown | 3.11.2 |
+| Markdown | 3.11.3 |
 | tzdata | 2026.6 (IANA zones for bakes, so they don't depend on the host's zoneinfo) |
 | appengine-python-standard | 3.1.0 (App Engine shared memcache; pins `urllib3<2`) |
 | pytest (dev) | 9.2.0 |
+| ruff (dev) | 0.17.6 |
 
 ## Repo Structure
 ```
@@ -84,7 +85,7 @@ breadsheet/
 │   ├── environment.py       # `local`, `ON_APP_ENGINE`, `GCP_PROJECT`; loads `.env`
 │   ├── logging_setup.py     # configure_logging(): console locally, JSON on App Engine
 │   ├── functions.py         # Utilities incl. replace_text()
-│   ├── models.py            # SQLAlchemy models: Recipe, RecipeStep, Replacement, User
+│   ├── models.py            # SQLAlchemy models (see Data Models)
 │   ├── api_v2.py            # /api/v2 blueprint: error bodies, JSON-only writes, no-store, 503s
 │   ├── identity.py          # Keys, usernames, session cookie helpers, current_user()
 │   ├── identity_routes.py   # /api/v2/users, /api/v2/usernames/<username> (availability) and /api/v2/session
@@ -92,6 +93,11 @@ breadsheet/
 │   ├── recipe_routes_v2.py  # /api/v2/recipes: scopes, copy, lookups (breadsheet#29), publishing (breadsheet#58),
 │   │                        #   detail levels, the Then Wait, drafts (breadsheet#30), categories, prerequisites (breadsheet#59)
 │   ├── bake_routes.py       # /api/v2/bakes: start, read, change, cancel, check off (breadsheet#31)
+│   ├── connection_routes.py # /api/v2/pairing-codes, /devices, /connections, /panel-tokens, /device/webhook (breadsheet#27)
+│   ├── devices.py           # Device and panel tokens: scopes and checks
+│   ├── event_routes.py      # /api/v2/events: browser-only product events (breadsheet#34)
+│   ├── events.py            # events.record() and the event types
+│   ├── metrics.py           # `flask --app main metrics`: the spec's usage metrics, read-only
 │   ├── admin_routes.py      # /api/v2/admin/recipes: admin sessions or the admin key; list, create, edit and archive defaults, unpublish (breadsheet#28, #86)
 │   ├── admin_user_routes.py # /api/v2/admin/users (list, key reset, rename) and /admin/metrics (breadsheet#87)
 │   ├── admin_users.py       # `flask --app main admins`: grant, revoke, list admins; create users signup refuses (breadsheet#86)
@@ -107,6 +113,7 @@ breadsheet/
 │   └── *_test.py            # Co-located test files for each module
 ├── data/                    # Data fixtures / seed files
 ├── docs/second-rise.md      # Second Rise spec (source of truth)
+├── docs/api-v2.md           # The frozen /api/v2 contract
 └── templates/               # Static App Engine error pages only (referenced in app.yaml)
 ```
 
@@ -500,11 +507,11 @@ Trunk-based: `main` is the only long-lived branch, in all three repos. There's n
   by PR with a merge commit. Fixes to the live app follow the same path.
 - **Backend work ships to production as it merges** (or in small batches); the maintainer deploys. `/api/v2` only adds endpoints, so new ones sit unused until the UI calls them.
 - **The UI hides unfinished work behind a milestone toggle** in the footer (breadsheet-ui#41):
-  `m1` (today's app, the default) or `m2`, with later milestones added as levels. It's stored in
+  `m1` (the original app) or `m2` (the default since 2026-11-07), with later milestones added as levels. It's stored in
   the browser only. Releasing a milestone means changing the default level, not merging a branch;
   rolling back means changing it back.
-- **v1 must not change.** Any change to a v1 response is a red flag in review. In particular, once
-  M2 adds personal and draft recipes to `recipes`, v1 endpoints return defaults only.
+- **v1 must not change.** Any change to a v1 response is a red flag in review. In particular,
+  `recipes` also holds personal and draft recipes, and v1 endpoints must return defaults only.
 - **Migrations are expand-then-contract** (see Migrations), so every deployed version works with
   the current schema whichever way traffic points.
 
