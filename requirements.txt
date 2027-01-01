@@ -5,14 +5,14 @@ Flask-RESTful==0.3.10
 Flask-Cors==6.0.5
 Flask-SQLAlchemy==3.1.1
 Flask-Migrate==4.1.0
-SQLAlchemy==2.1.9
+SQLAlchemy==2.1.10
 alembic==1.20.1
-psycopg[binary]==3.3.9
+psycopg[binary]==3.3.11
 python-dotenv==1.2.4
-Markdown==3.11.3
+Markdown==3.11.5
 
 # IANA time zones for bakes, independent of the host's zoneinfo files
 tzdata==2026.6
 
 # App Engine bundled services (shared memcache); pins urllib3<2
-appengine-python-standard==3.1.0
+appengine-python-standard==3.1.1
