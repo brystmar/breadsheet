@@ -1,4 +1,4 @@
 # One-time DynamoDB to Postgres migration (etc/migrate_dynamodb.py); not installed on App Engine
 -r ../requirements.txt
-boto3==1.44.10
+boto3==1.45.8
 certifi==2026.11.20
